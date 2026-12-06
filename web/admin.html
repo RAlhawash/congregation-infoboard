@@ -427,19 +427,11 @@
           </div>
           <div class="box-body" style="padding:14px 16px;">
             <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;font-family:ui-monospace,monospace;" id="ac-sched-status"></div>
-            <div class="grid-2" style="margin-bottom:10px;">
-              <div class="field" style="margin-bottom:0;">
-                <label for="ac-input-device">Audio Input (Mic / Mixer)</label>
-                <select id="ac-input-device" style="height:30px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:var(--r-sm);padding:0 8px;font-size:12px;">
-                  <option value="">Default Input</option>
-                </select>
-              </div>
-              <div class="field" style="margin-bottom:0;">
-                <label for="ac-output-device">Audio Output</label>
-                <select id="ac-output-device" style="height:30px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:var(--r-sm);padding:0 8px;font-size:12px;">
-                  <option value="">Default Output</option>
-                </select>
-              </div>
+            <div class="field" style="margin-bottom:10px;">
+              <label for="ac-input-device">Audio Input (Mic / Mixer)</label>
+              <select id="ac-input-device" style="height:30px;background:var(--bg);border:1px solid var(--border);color:var(--text);border-radius:var(--r-sm);padding:0 8px;font-size:12px;">
+                <option value="">Default Input</option>
+              </select>
             </div>
             <div class="transcript-strip" id="ac-transcript"><span style="color:var(--muted);">Auto-Cue switches parts automatically (cue paused, timer starts on speech/song).</span></div>
             <form id="ac-sim-form" style="display:flex;gap:8px;margin-top:10px;">
@@ -1517,31 +1509,21 @@
       try {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const inSel = $("ac-input-device");
-        const outSel = $("ac-output-device");
         const savedIn = inSel.value || localStorage.getItem("infoboard_audio_in") || "";
-        const savedOut = outSel.value || localStorage.getItem("infoboard_audio_out") || "";
 
         inSel.innerHTML = `<option value="">Default Input</option>`;
-        outSel.innerHTML = `<option value="">Default Output</option>`;
 
         let inIdx = 1;
-        let outIdx = 1;
         devices.forEach((d) => {
           if (d.kind === "audioinput" && d.deviceId !== "default") {
             const opt = document.createElement("option");
             opt.value = d.deviceId;
             opt.textContent = d.label || `Microphone ${inIdx++}`;
             inSel.appendChild(opt);
-          } else if (d.kind === "audiooutput" && d.deviceId !== "default") {
-            const opt = document.createElement("option");
-            opt.value = d.deviceId;
-            opt.textContent = d.label || `Speaker / Output ${outIdx++}`;
-            outSel.appendChild(opt);
           }
         });
 
         if (savedIn && Array.from(inSel.options).some((o) => o.value === savedIn)) inSel.value = savedIn;
-        if (savedOut && Array.from(outSel.options).some((o) => o.value === savedOut)) outSel.value = savedOut;
       } catch (_) {}
     }
 
@@ -1551,10 +1533,6 @@
         acStopMic();
         acStartMic(false);
       }
-    });
-    $("ac-output-device").addEventListener("change", () => {
-      localStorage.setItem("infoboard_audio_out", $("ac-output-device").value);
-      toast("Saved audio output");
     });
     if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
       navigator.mediaDevices.addEventListener("devicechange", loadAudioDevices);
