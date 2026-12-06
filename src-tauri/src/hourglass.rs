@@ -818,14 +818,21 @@ pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) ->
             }
             "wm" => {
                 if let Some(cong) = payload.get("cong").and_then(|c| c.as_object()) {
-                    let cname = cong
+                    let custom_name = cong
                         .get("custom_name")
-                        .or_else(|| cong.get("name"))
                         .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .trim();
-                    if !cname.is_empty() {
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty());
+                    let base_name = cong
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty());
+                    if let Some(cname) = custom_name.or(base_name) {
                         buf.congregation = cname.to_string();
+                        if let Ok(eng) = engine.lock() {
+                            eng.append_sync_log(&format!("Detected congregation: {cname}"));
+                        }
                     }
                     if let Some(mt) = cong.get("mm_time").and_then(|v| v.as_str()) {
                         if !mt.is_empty() {
