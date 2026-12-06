@@ -27,6 +27,11 @@ const INIT_INTERCEPT_JS: &str = r#"
         const items = Array.isArray(data) ? data : [data];
         const found = items.find(i => i && (i.custom_name || i.name) && !i.unmanaged);
         if (found) window.__ibApiCache.cong = found;
+      } else if (url.includes('/scheduling/congregation/settings')) {
+        const name = data.congregationName || data.name || data.cong_name || data.congregation || '';
+        if (name) {
+          window.__ibApiCache.cong = Object.assign({}, window.__ibApiCache.cong || {}, { name });
+        }
       }
     } catch (_) {}
   }
@@ -174,6 +179,31 @@ const SCRAPE_JS: &str = r#"
           mm_time: cache.cong.mm_time || '',
           wm_time: cache.cong.wm_time || ''
         };
+      }
+      if (!result.cong || (!result.cong.custom_name && !result.cong.name)) {
+        try {
+          const r = await fetch('/api/v0.2/scheduling/wm/cong', { credentials: 'include' });
+          if (r.ok) {
+            const payload = await r.json();
+            const items = Array.isArray(payload) ? payload : [payload];
+            const found = items.find(i => i && (i.custom_name || i.name) && !i.unmanaged);
+            if (found) {
+              result.cong = {
+                custom_name: found.custom_name || '',
+                name: found.name || '',
+                mm_time: found.mm_time || '',
+                wm_time: found.wm_time || ''
+              };
+            }
+          }
+        } catch (_) {}
+      }
+      if (!result.cong || (!result.cong.custom_name && !result.cong.name)) {
+        const el = document.querySelector('#lg-group-select option:checked, .navbar-brand, #mainNav .navbar-brand');
+        const domName = el ? (el.innerText || el.textContent || '').trim() : '';
+        if (domName && !/^(hourglass|dashboard|home|action items|all)$/i.test(domName)) {
+          result.cong = Object.assign(result.cong || {}, { name: domName });
+        }
       }
       if (Array.isArray(cache.wm) && cache.wm.length) {
         result.wm_api = cache.wm.slice(0, 12).map(it => ({
