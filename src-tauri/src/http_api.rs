@@ -163,6 +163,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/autocue/capabilities", get(get_autocue_caps))
         .route("/api/autocue/analyze", post(post_autocue_analyze))
         .route("/api/transcribe", post(post_transcribe))
+        .route("/api/update/check", get(get_update_check))
+        .route("/api/update/download", post(post_update_download))
         .layer(cors)
         .with_state(state)
 }
@@ -645,4 +647,165 @@ async fn post_transcribe(
         Ok(text) => Json(json!({"text": text})).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": e}))).into_response(),
     }
+}
+
+fn parse_semver(tag: &str) -> (u64, u64, u64) {
+    let cleaned = tag.trim().trim_start_matches(['v', 'V']);
+    let mut parts = cleaned.split('.');
+    let major = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let minor = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let patch = parts
+        .next()
+        .and_then(|s| s.split('-').next())
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    (major, minor, patch)
+}
+
+async fn get_update_check() -> Json<Value> {
+    let current = env!("CARGO_PKG_VERSION");
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(6))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
+    let resp = client
+        .get("https://api.github.com/repos/RAlhawash/congregation-infoboard/releases/latest")
+        .header("User-Agent", format!("CongregationInfoBoard/{current}"))
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await;
+
+    let Ok(r) = resp else {
+        return Json(json!({"current": current, "update_available": false}));
+    };
+    if !r.status().is_success() {
+        return Json(json!({"current": current, "update_available": false}));
+    }
+    let Ok(v) = r.json::<Value>().await else {
+        return Json(json!({"current": current, "update_available": false}));
+    };
+
+    let tag = v["tag_name"].as_str().unwrap_or("");
+    let latest = tag.trim_start_matches(['v', 'V']);
+    let update_available = !latest.is_empty() && parse_semver(latest) > parse_semver(current);
+    let release_url = v["html_url"]
+        .as_str()
+        .unwrap_or("https://github.com/RAlhawash/congregation-infoboard/releases/latest");
+
+    #[cfg(target_os = "windows")]
+    let target_asset = "InfoBoard-Setup-Windows.exe";
+    #[cfg(target_os = "macos")]
+    let target_asset = "InfoBoard-macOS.dmg";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let target_asset = "";
+
+    let download_url = v["assets"]
+        .as_array()
+        .and_then(|arr| {
+            arr.iter().find_map(|a| {
+                let name = a["name"].as_str().unwrap_or("");
+                if !target_asset.is_empty() && name.eq_ignore_ascii_case(target_asset) {
+                    a["browser_download_url"].as_str().map(|s| s.to_string())
+                } else {
+                    None
+                }
+            })
+        })
+        .unwrap_or_default();
+
+    Json(json!({
+        "current": current,
+        "latest": latest,
+        "update_available": update_available,
+        "asset_name": target_asset,
+        "download_url": download_url,
+        "release_url": release_url
+    }))
+}
+
+async fn post_update_download(
+    headers: HeaderMap,
+    State(state): State<AppState>,
+    Json(body): Json<Value>,
+) -> Response {
+    if is_read_only_blocked(&headers, &state) {
+        return (StatusCode::FORBIDDEN, Json(json!({"error": "Read-only showcase mode"}))).into_response();
+    }
+    let url = body["download_url"].as_str().unwrap_or("").trim();
+    if !url.starts_with("https://github.com/RAlhawash/congregation-infoboard/") {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error": "Invalid release URL"}))).into_response();
+    }
+    let fname = sanitize_filename(
+        body["asset_name"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("InfoBoard-Update"),
+    );
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
+    let resp = match client
+        .get(url)
+        .header("User-Agent", format!("CongregationInfoBoard/{}", env!("CARGO_PKG_VERSION")))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({"error": format!("Download failed (HTTP {})", r.status())})),
+            )
+                .into_response()
+        }
+        Err(e) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({"error": format!("Download failed: {e}")})),
+            )
+                .into_response()
+        }
+    };
+
+    let bytes = match resp.bytes().await {
+        Ok(b) => b,
+        Err(e) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({"error": format!("Failed to read installer: {e}")})),
+            )
+                .into_response()
+        }
+    };
+
+    let dest_dir = dirs::download_dir().unwrap_or_else(std::env::temp_dir);
+    let dest = dest_dir.join(&fname);
+    if let Err(e) = fs::write(&dest, &bytes) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error": format!("Could not save installer: {e}")})),
+        )
+            .into_response();
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(&dest).spawn();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", dest.to_str().unwrap_or_default()])
+            .spawn();
+    }
+
+    Json(json!({
+        "downloaded": true,
+        "path": dest.to_string_lossy()
+    }))
+    .into_response()
 }

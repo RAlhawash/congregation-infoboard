@@ -345,6 +345,7 @@
           <button type="button" class="phase-btn" data-phase="after">After</button>
         </div>
         <span class="status-chip" id="tv-status"><span class="status-dot"></span><span id="tv-status-text">Offline</span></span>
+        <button type="button" class="btn btn-xs" id="update-btn" style="display:none;border-color:#d6b88a;color:#d6b88a;" title="Download and install new version"></button>
         <button type="button" class="btn btn-xs" id="hdmi-btn" title="Open full-screen display on 2nd HDMI monitor">2nd Screen</button>
         <a class="btn btn-xs" href="/wall" target="_blank">Open Wall</a>
       </div>
@@ -1895,11 +1896,58 @@
       }
     });
 
+    let availableUpdate = null;
+    async function checkForUpdate() {
+      try {
+        const res = await fetch("/api/update/check", { cache: "no-store" });
+        if (!res.ok) return;
+        const info = await res.json();
+        if (info.update_available && info.latest) {
+          availableUpdate = info;
+          const btn = $("update-btn");
+          btn.textContent = `Update v${info.latest}`;
+          btn.style.display = "inline-flex";
+        }
+      } catch (_) {}
+    }
+
+    $("update-btn").addEventListener("click", async () => {
+      if (!availableUpdate) return;
+      if (!availableUpdate.download_url) {
+        window.open(availableUpdate.release_url, "_blank");
+        return;
+      }
+      const btn = $("update-btn");
+      btn.disabled = true;
+      btn.textContent = "Downloading...";
+      toast(`Downloading v${availableUpdate.latest}...`);
+      try {
+        const res = await fetch("/api/update/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            download_url: availableUpdate.download_url,
+            asset_name: availableUpdate.asset_name,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Download failed");
+        toast("Update downloaded — opening installer");
+        btn.textContent = "Installer opened";
+      } catch (err) {
+        toast(err.message);
+        btn.disabled = false;
+        btn.textContent = `Update v${availableUpdate.latest}`;
+        window.open(availableUpdate.release_url, "_blank");
+      }
+    });
+
     loadAll();
     loadSyncStatus();
     loadShareStatus();
     loadHdmiStatus();
     loadAudioDevices();
+    checkForUpdate();
     setInterval(async () => {
       try {
         const [status, live] = await Promise.all([
