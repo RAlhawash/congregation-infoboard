@@ -12,32 +12,52 @@ const INIT_INTERCEPT_JS: &str = r#"
   if (window.__ibFetchPatched) return;
   window.__ibFetchPatched = true;
   window.__ibApiCache = { infoboard: null, mm: [], wm: [], cong: null };
-  const origFetch = window.fetch;
-  if (!origFetch) return;
-  window.fetch = async function(...args) {
-    const resp = await origFetch.apply(this, args);
+  function recordApi(url, data) {
     try {
-      const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-      if (resp && resp.ok && url.includes('/api/v0.2/scheduling/')) {
-        const clone = resp.clone();
-        clone.json().then((data) => {
-          if (url.includes('/scheduling/infoboard')) {
-            window.__ibApiCache.infoboard = data;
-          } else if (url.includes('/scheduling/mm/meeting/')) {
-            const items = Array.isArray(data) ? data : [data];
-            window.__ibApiCache.mm.push(...items);
-          } else if (url.includes('/scheduling/wm/schedule/')) {
-            const items = Array.isArray(data) ? data : [data];
-            window.__ibApiCache.wm.push(...items);
-          } else if (url.includes('/scheduling/wm/cong')) {
-            const items = Array.isArray(data) ? data : [data];
-            const found = items.find(i => i && (i.custom_name || i.name) && !i.unmanaged);
-            if (found) window.__ibApiCache.cong = found;
-          }
-        }).catch(() => {});
+      if (!url || !data || !url.includes('/api/v0.2/scheduling/')) return;
+      if (url.includes('/scheduling/infoboard')) {
+        window.__ibApiCache.infoboard = data;
+      } else if (url.includes('/scheduling/mm/meeting/')) {
+        const items = Array.isArray(data) ? data : [data];
+        window.__ibApiCache.mm.push(...items);
+      } else if (url.includes('/scheduling/wm/schedule/')) {
+        const items = Array.isArray(data) ? data : [data];
+        window.__ibApiCache.wm.push(...items);
+      } else if (url.includes('/scheduling/wm/cong')) {
+        const items = Array.isArray(data) ? data : [data];
+        const found = items.find(i => i && (i.custom_name || i.name) && !i.unmanaged);
+        if (found) window.__ibApiCache.cong = found;
       }
     } catch (_) {}
-    return resp;
+  }
+  const origFetch = window.fetch;
+  if (origFetch) {
+    window.fetch = async function(...args) {
+      const resp = await origFetch.apply(this, args);
+      try {
+        const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+        if (resp && resp.ok && url.includes('/api/v0.2/scheduling/')) {
+          resp.clone().json().then((data) => recordApi(url, data)).catch(() => {});
+        }
+      } catch (_) {}
+      return resp;
+    };
+  }
+  const origOpen = XMLHttpRequest.prototype.open;
+  const origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function(method, url) {
+    this.__ibUrl = typeof url === 'string' ? url : '';
+    return origOpen.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function() {
+    this.addEventListener('load', function() {
+      try {
+        if (this.status >= 200 && this.status < 300 && this.__ibUrl && this.__ibUrl.includes('/api/v0.2/scheduling/')) {
+          recordApi(this.__ibUrl, JSON.parse(this.responseText));
+        }
+      } catch (_) {}
+    });
+    return origSend.apply(this, arguments);
   };
 })();
 "#;
@@ -102,7 +122,7 @@ const SCRAPE_JS: &str = r#"
         const parts = [];
         grid.querySelectorAll('h5.my-0').forEach((h5) => {
           const title = h5.innerText.trim();
-          const row = h5.closest('.row, .card-body, .d-flex') || h5.parentElement;
+          const row = h5.closest('.row') || h5.closest('.card-body') || h5.parentElement;
           const rowText = row ? row.innerText : '';
           const durMatch = rowText.match(/(\d+)\s*min\.?/i);
           const btns = row
@@ -205,15 +225,15 @@ const SCRAPE_JS: &str = r#"
     result.error = String(e);
   }
 
-  // Send JSON in 2200-char chunks spaced 220ms apart so WKWebView KVO never coalesces title updates
+  // Send JSON in 600-char chunks spaced 120ms apart (safely under WKWebView's title limit)
   const raw = JSON.stringify(result);
-  const chunkSize = 2200;
+  const chunkSize = 600;
   const total = Math.max(1, Math.ceil(raw.length / chunkSize));
   const id = Date.now().toString(36);
   for (let i = 0; i < total; i++) {
     const slice = raw.slice(i * chunkSize, (i + 1) * chunkSize);
     document.title = `__IB_C__:${id}:${i}:${total}:${slice}`;
-    if (i + 1 < total) await sleep(220);
+    if (i + 1 < total) await sleep(120);
   }
 })();
 "#;
