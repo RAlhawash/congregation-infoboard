@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+  <interface>
+    <field id="serverUrl" type="string" value="" onChange="onServerUrlChanged" />
+  </interface>
+
+  <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+
+  <children>
+    <!-- Full-screen matte canvas (1920x1080 FHD) -->
+    <Rectangle
+      id="bgRect"
+      width="1920"
+      height="1080"
+      color="0x0A0A0AFF" />
+
+    <!-- Minimal Header -->
+    <Group id="headerGroup">
+      <Label
+        id="congLabel"
+        translation="[110, 62]"
+        width="1050"
+        height="46"
+        text="InfoBoard"
+        color="0xEDEDEDFF">
+        <Font role="font" uri="font:MediumBoldSystemFont" size="32" />
+      </Label>
+      <Label
+        id="clockLabel"
+        translation="[1210, 66]"
+        width="600"
+        height="42"
+        horizAlign="right"
+        text=""
+        color="0x888888FF">
+        <Font role="font" uri="font:SmallSystemFont" size="28" />
+      </Label>
+      <Rectangle
+        id="headerRule"
+        translation="[110, 124]"
+        width="1700"
+        height="1"
+        color="0x262626FF" />
+    </Group>
+
+    <!-- Text / Schedule Slide Layer -->
+    <Group id="textGroup">
+      <!-- Clean uppercase eyebrow label (no loud pill box) -->
+      <Label
+        id="badgeLabel"
+        translation="[110, 172]"
+        width="800"
+        height="34"
+        text="INFOBOARD"
+        color="0x888888FF">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="24" />
+      </Label>
+
+      <!-- Headline -->
+      <Label
+        id="headlineLabel"
+        translation="[110, 220]"
+        width="1700"
+        height="145"
+        wrap="true"
+        maxLines="2"
+        text="Connecting..."
+        color="0xEDEDEDFF">
+        <Font role="font" uri="font:LargeBoldSystemFont" size="64" />
+      </Label>
+
+      <!-- Body Text -->
+      <Label
+        id="messageLabel"
+        translation="[110, 392]"
+        width="1680"
+        height="520"
+        wrap="true"
+        maxLines="9"
+        text="Waiting for server..."
+        color="0xCCCCCCFF">
+        <Font role="font" uri="font:MediumSystemFont" size="42" />
+      </Label>
+
+      <!-- Clean 2-Column Linear Property Table for Assignments (up to 8 rows) -->
+      <Group id="rowsGroup" visible="false">
+        <Group id="row0" translation="[110, 375]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row0Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row0Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+        <Group id="row1" translation="[110, 447]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row1Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row1Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+        <Group id="row2" translation="[110, 519]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row2Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row2Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+        <Group id="row3" translation="[110, 591]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row3Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row3Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+        <Group id="row4" translation="[110, 663]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row4Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row4Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+        <Group id="row5" translation="[110, 735]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row5Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row5Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+        <Group id="row6" translation="[110, 807]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row6Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row6Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+        <Group id="row7" translation="[110, 879]" visible="false">
+          <Rectangle width="1700" height="1" color="0x262626FF" />
+          <Label id="row7Label" translation="[0, 16]" width="430" height="44" color="0x888888FF"><Font role="font" uri="font:SmallSystemFont" size="28" /></Label>
+          <Label id="row7Value" translation="[450, 13]" width="1250" height="48" color="0xEDEDEDFF"><Font role="font" uri="font:MediumBoldSystemFont" size="34" /></Label>
+        </Group>
+      </Group>
+    </Group>
+
+    <!-- Full-Screen PDF / Branch Document Layer -->
+    <Poster
+      id="slidePoster"
+      translation="[60, 32]"
+      width="1800"
+      height="915"
+      loadDisplayMode="scaleToFit"
+      visible="false" />
+
+    <!-- Confidence Monitor Layer (During Meeting — Only Time, Timer, Running, Next + Huge Flash Overlay) -->
+    <Group id="liveGroup" visible="false">
+      <!-- Current Time of Day (top-right, large & clean) -->
+      <Label
+        id="cmClockLabel"
+        translation="[1240, 42]"
+        width="590"
+        height="72"
+        horizAlign="right"
+        text=""
+        color="0xCCCCCCFF">
+        <Font role="font" uri="font:LargeBoldSystemFont" size="56" />
+      </Label>
+
+      <!-- Massive Countdown Timer -->
+      <Label
+        id="liveTimerLabel"
+        translation="[90, 145]"
+        width="1740"
+        height="310"
+        horizAlign="center"
+        text="00:00"
+        color="0xEDEDEDFF">
+        <Font role="font" uri="font:LargeBoldSystemFont" size="255" />
+      </Label>
+
+      <Label
+        id="livePausedLabel"
+        translation="[90, 455]"
+        width="1740"
+        height="46"
+        horizAlign="center"
+        text="PAUSED"
+        color="0xF59E0BFF"
+        visible="false">
+        <Font role="font" uri="font:SmallBoldSystemFont" size="34" />
+      </Label>
+
+      <!-- Lower RUNNING | NEXT split (hidden while Stage Cue Flash is showing) -->
+      <Group id="cmLowerGroup">
+        <Rectangle
+          translation="[90, 525]"
+          width="1740"
+          height="2"
+          color="0x262626FF" />
+
+        <Rectangle
+          translation="[960, 550]"
+          width="2"
+          height="420"
+          color="0x262626FF" />
+
+        <!-- LEFT: RUNNING -->
+        <Label
+          id="liveSectionLabel"
+          translation="[90, 556]"
+          width="830"
+          height="42"
+          text="RUNNING"
+          color="0x888888FF">
+          <Font role="font" uri="font:SmallBoldSystemFont" size="30" />
+        </Label>
+        <Label
+          id="liveTitleLabel"
+          translation="[90, 604]"
+          width="830"
+          height="215"
+          wrap="true"
+          maxLines="3"
+          text=""
+          color="0xEDEDEDFF">
+          <Font role="font" uri="font:LargeBoldSystemFont" size="54" />
+        </Label>
+        <Label
+          id="liveSpeakerLabel"
+          translation="[90, 835]"
+          width="830"
+          height="78"
+          text=""
+          color="0xD6B88AFF">
+          <Font role="font" uri="font:LargeBoldSystemFont" size="54" />
+        </Label>
+
+        <!-- RIGHT: NEXT -->
+        <Label
+          id="nextSectionLabel"
+          translation="[1000, 556]"
+          width="830"
+          height="42"
+          text="NEXT"
+          color="0x888888FF">
+          <Font role="font" uri="font:SmallBoldSystemFont" size="30" />
+        </Label>
+        <Label
+          id="nextTitleLabel"
+          translation="[1000, 604]"
+          width="830"
+          height="215"
+          wrap="true"
+          maxLines="3"
+          text=""
+          color="0xD4D4D4FF">
+          <Font role="font" uri="font:LargeBoldSystemFont" size="54" />
+        </Label>
+        <Label
+          id="nextSpeakerLabel"
+          translation="[1000, 835]"
+          width="830"
+          height="78"
+          text=""
+          color="0xB59D78FF">
+          <Font role="font" uri="font:LargeBoldSystemFont" size="54" />
+        </Label>
+      </Group>
+
+      <!-- Full-Lower Stage Cue Flash Overlay (replaces RUNNING | NEXT while keeping Time & Timer) -->
+      <Group id="stageCueGroup" visible="false">
+        <Rectangle
+          id="stageCueBg"
+          translation="[80, 520]"
+          width="1760"
+          height="460"
+          color="0xF59E0BFF" />
+        <Label
+          id="stageCueLabel"
+          translation="[130, 565]"
+          width="1660"
+          height="370"
+          horizAlign="center"
+          vertAlign="center"
+          wrap="true"
+          maxLines="3"
+          text=""
+          color="0x0A0A0AFF">
+          <Font role="font" uri="font:LargeBoldSystemFont" size="96" />
+        </Label>
+      </Group>
+    </Group>
+
+    <!-- Minimal 2px Progress Line -->
+    <Rectangle
+      id="progressTrack"
+      translation="[110, 972]"
+      width="1700"
+      height="2"
+      color="0x262626FF" />
+
+    <Rectangle
+      id="progressFill"
+      translation="[110, 972]"
+      width="0"
+      height="2"
+      color="0xEDEDEDFF" />
+
+    <Animation
+      id="progressAnim"
+      duration="10"
+      repeat="false"
+      easeFunction="linear">
+      <FloatFieldInterpolator
+        id="progressInterp"
+        key="[0.0, 1.0]"
+        keyValue="[0.0, 1700.0]"
+        fieldToInterp="progressFill.width" />
+    </Animation>
+
+    <!-- Footer -->
+    <Label
+      id="footerLabel"
+      translation="[110, 992]"
+      width="1250"
+      height="44"
+      text=""
+      color="0x888888FF">
+      <Font role="font" uri="font:SmallSystemFont" size="25" />
+    </Label>
+
+    <Label
+      id="statusLabel"
+      translation="[1400, 992]"
+      width="410"
+      height="44"
+      horizAlign="right"
+      text=""
+      color="0x888888FF">
+      <Font role="font" uri="font:SmallSystemFont" size="25" />
+    </Label>
+
+    <Timer id="rotateTimer" repeat="true" duration="10" />
+    <Timer id="clockTimer" repeat="true" duration="15" />
+    <Timer id="liveTickTimer" repeat="true" duration="1" />
+  </children>
+</component>

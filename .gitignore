@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.tmp
+.DS_Store
+.venv/
+dist/
+media/
+inbox/
+models/
+board.json
+schedule.json
+live_parts.json
+sync_config.json
+browser_profile/
+sync.log

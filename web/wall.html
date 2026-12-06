@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>InfoBoard Wall</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .stage {
+      width: 100%; height: 100%;
+      padding: 4.5vh 5.5vw 3.2vh;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+
+    .wall-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 2vh; margin-bottom: 3vh;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .cong-name {
+      font-size: clamp(1rem, 1.5vw, 1.5rem);
+      font-weight: 600; letter-spacing: -0.02em; opacity: 0.85;
+    }
+    .clock {
+      font-size: clamp(0.95rem, 1.45vw, 1.4rem);
+      font-weight: 500; opacity: 0.6; font-variant-numeric: tabular-nums;
+    }
+
+    .content {
+      flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center;
+      transition: opacity 0.2s ease;
+    }
+    .content.fading { opacity: 0; }
+
+    .eyebrow {
+      font-size: clamp(0.8rem, 1.05vw, 1.05rem);
+      font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+      opacity: 0.55; margin-bottom: 1.6vh;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    h1 {
+      margin: 0 0 3.6vh;
+      font-size: clamp(2rem, 3.8vw, 3.7rem);
+      font-weight: 700; line-height: 1.1; letter-spacing: -0.03em;
+      max-width: 92%;
+    }
+
+    .body-text {
+      font-size: clamp(1.25rem, 2.25vw, 2.2rem);
+      line-height: 1.55; opacity: 0.84; white-space: pre-wrap;
+      max-width: 88%; font-weight: 400;
+    }
+
+    .rows-grid {
+      display: grid; grid-template-columns: 1fr; width: 100%; max-width: 92%;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .row-item {
+      display: grid; grid-template-columns: minmax(190px, 24%) 1fr;
+      align-items: baseline; gap: 28px;
+      padding: 2.1vh 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .row-label {
+      font-size: clamp(0.9rem, 1.3vw, 1.25rem);
+      font-weight: 500; opacity: 0.52;
+    }
+    .row-value {
+      font-size: clamp(1.15rem, 1.95vw, 1.9rem);
+      font-weight: 500; letter-spacing: -0.015em; line-height: 1.3;
+    }
+
+    .image-stage {
+      flex: 1; min-height: 0; display: none;
+      align-items: center; justify-content: center; width: 100%;
+    }
+    .image-stage img {
+      max-width: 100%; max-height: 100%; object-fit: contain;
+      border-radius: 6px; background: #ffffff;
+    }
+
+    /* Confidence Monitor (During Meeting — Zero Clutter, Huge Stage Text) */
+    .live-stage {
+      display: none; flex-direction: column; justify-content: space-between;
+      width: 100%; height: 100%; position: relative;
+    }
+    .cm-top {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 2vw;
+    }
+    .cm-clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(1.8rem, 3.6vw, 3.4rem);
+      font-weight: 600; opacity: 0.72; font-variant-numeric: tabular-nums;
+      margin-left: auto;
+    }
+    .cm-timer-wrap {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      flex: 1; min-height: 0;
+    }
+    .big-timer {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(7rem, 21vw, 19rem);
+      font-weight: 700; line-height: 0.9; letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+    .big-timer.warn { color: #f59e0b; }
+    .big-timer.over {
+      color: #ef4444;
+      animation: overFlash 1s ease-in-out infinite;
+    }
+    @keyframes overFlash {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.22; }
+    }
+    .paused-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(1rem, 1.5vw, 1.5rem);
+      text-transform: uppercase; letter-spacing: 0.18em;
+      color: #f59e0b; font-weight: 700; margin-top: 1vh;
+    }
+    .cm-lower {
+      position: relative; width: 100%; min-height: 36vh;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      padding-top: 2.8vh;
+      display: flex; align-items: stretch;
+    }
+    .cm-cards {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3vw;
+      width: 100%; text-align: left;
+    }
+    .cm-col { min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; }
+    .cm-col.next-col {
+      padding-left: 3vw;
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .cm-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(0.95rem, 1.35vw, 1.35rem); font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.55;
+      margin-bottom: 1vh;
+    }
+    .live-title-cm {
+      margin: 0; font-size: clamp(1.8rem, 3.3vw, 3.2rem);
+      font-weight: 700; letter-spacing: -0.025em; line-height: 1.12;
+    }
+    .live-speaker {
+      font-size: clamp(1.7rem, 3.1vw, 3rem);
+      font-weight: 700; letter-spacing: -0.02em;
+      color: #d6b88a; margin-top: 1.2vh;
+    }
+    .next-col .live-speaker {
+      color: #b59d78;
+    }
+    /* Full-lower Flash Overlay (replaces Running/Next while keeping Time & Timer visible) */
+    .stage-cue-flash {
+      display: none; width: 100%; min-height: 33vh;
+      padding: 2.8vh 3vw; border-radius: 12px;
+      background: #f59e0b; color: #0a0a0a;
+      font-size: clamp(2.4rem, 5.4vw, 5.2rem); font-weight: 800;
+      line-height: 1.12; letter-spacing: -0.02em;
+      text-align: center; align-items: center; justify-content: center;
+      animation: cuePulse 1.4s ease-in-out infinite;
+    }
+    .stage-cue-flash.show { display: flex; }
+    @keyframes cuePulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.12); }
+    }
+
+    .wall-footer { padding-top: 2vh; margin-top: 2vh; }
+    .progress-track {
+      width: 100%; height: 2px;
+      background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-bottom: 1.4vh;
+    }
+    .progress-fill { height: 100%; width: 0%; }
+    .footer-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: clamp(0.8rem, 1.1vw, 1.05rem); opacity: 0.52; font-weight: 500;
+    }
+    .counter { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <header class="wall-header" id="wall-header">
+      <div class="cong-name" id="cong-name">InfoBoard</div>
+      <div class="clock" id="clock"></div>
+    </header>
+
+    <main class="content" id="content">
+      <div class="eyebrow" id="eyebrow">INFOBOARD</div>
+      <h1 id="headline">Connecting…</h1>
+      <div class="body-text" id="body-text"></div>
+      <div class="rows-grid" id="rows-grid" style="display:none;"></div>
+      <div class="image-stage" id="image-stage"><img id="slide-img" alt="Document" /></div>
+
+      <div class="live-stage" id="live-stage">
+        <div class="cm-top">
+          <div class="cm-clock" id="cm-clock"></div>
+        </div>
+        <div class="cm-timer-wrap">
+          <div class="big-timer" id="big-timer">00:00</div>
+          <div class="paused-tag" id="paused-tag" style="display:none;">PAUSED</div>
+        </div>
+        <div class="cm-lower">
+          <div class="stage-cue-flash" id="stage-cue-flash"></div>
+          <div class="cm-cards" id="cm-cards">
+            <div class="cm-col">
+              <div class="cm-kicker" id="live-eyebrow">RUNNING</div>
+              <h2 class="live-title-cm" id="live-title"></h2>
+              <div class="live-speaker" id="live-speaker"></div>
+            </div>
+            <div class="cm-col next-col">
+              <div class="cm-kicker" id="next-eyebrow">NEXT</div>
+              <h2 class="live-title-cm" id="next-title" style="opacity:0.86;"></h2>
+              <div class="live-speaker" id="next-speaker"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="wall-footer">
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="footer-row">
+        <span id="footer-text"></span>
+        <span class="counter" id="counter"></span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    let currentEtag = null;
+    let board = null;
+    let slideIdx = 0;
+    let rotateTimer = null;
+    let liveRem = 0;
+
+    function fmtTimer(sec) {
+      const neg = sec < 0;
+      const abs = Math.abs(Math.round(sec));
+      const m = Math.floor(abs / 60);
+      const s = abs % 60;
+      return `${neg ? "+" : ""}${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function renderLiveTick() {
+      if (!board || !board.live_mode || !board.live_mode.active) return;
+      const lm = board.live_mode;
+      const timerEl = document.getElementById("big-timer");
+      timerEl.textContent = fmtTimer(liveRem);
+      timerEl.className = "big-timer" + (liveRem < 0 ? " over" : liveRem <= 120 ? " warn" : "");
+
+      const dur = Math.max(1, lm.duration_sec || 60);
+      const pct = Math.max(0, Math.min(100, ((dur - liveRem) / dur) * 100));
+      const fill = document.getElementById("progress-fill");
+      fill.style.transition = "width 0.4s linear";
+      fill.style.width = `${pct}%`;
+      fill.style.backgroundColor = liveRem < 0 ? "#ef4444" : liveRem <= 120 ? "#f59e0b" : (board.accent_color || "#EDEDED");
+    }
+
+    setInterval(() => {
+      if (board && board.live_mode && board.live_mode.active && board.live_mode.running) {
+        liveRem -= 1;
+        renderLiveTick();
+      }
+    }, 1000);
+
+    function updateClock() {
+      const now = new Date();
+      const d = now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      const t = now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      document.getElementById("clock").textContent = `${d}  ·  ${t}`;
+      const cmClock = document.getElementById("cm-clock");
+      if (cmClock) cmClock.textContent = t;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    function startProgress(sec) {
+      const fill = document.getElementById("progress-fill");
+      fill.style.transition = "none";
+      fill.style.width = "0%";
+      void fill.offsetWidth;
+      fill.style.transition = `width ${sec}s linear`;
+      fill.style.width = "100%";
+    }
+
+    function renderSlide(animate = true) {
+      if (!board || !board.slides || !board.slides.length) return;
+      if (slideIdx >= board.slides.length) slideIdx = 0;
+      const s = board.slides[slideIdx];
+      const accent = board.accent_color || "#EDEDED";
+
+      document.body.style.backgroundColor = board.bg_color || "#0A0A0A";
+      document.body.style.color = board.text_color || "#EDEDED";
+      document.getElementById("cong-name").textContent = board.congregation || "InfoBoard";
+      document.getElementById("progress-fill").style.backgroundColor = accent;
+
+      const content = document.getElementById("content");
+      const apply = () => {
+        const header = document.getElementById("wall-header");
+        const eyebrow = document.getElementById("eyebrow");
+        const headline = document.getElementById("headline");
+        const bodyText = document.getElementById("body-text");
+        const rowsGrid = document.getElementById("rows-grid");
+        const imgStage = document.getElementById("image-stage");
+        const liveStage = document.getElementById("live-stage");
+
+        const footerRow = document.querySelector(".footer-row");
+        if (board.live_mode && board.live_mode.active) {
+          const lm = board.live_mode;
+          header.style.display = "none";
+          if (footerRow) footerRow.style.display = "none";
+          eyebrow.style.display = "none";
+          headline.style.display = "none";
+          bodyText.style.display = "none";
+          rowsGrid.style.display = "none";
+          imgStage.style.display = "none";
+          liveStage.style.display = "flex";
+
+          document.getElementById("live-eyebrow").textContent = "RUNNING";
+          document.getElementById("live-eyebrow").style.color = accent;
+          document.getElementById("live-title").textContent = lm.title || "";
+          document.getElementById("live-speaker").textContent = lm.speaker || "";
+          document.getElementById("paused-tag").style.display = lm.running ? "none" : "block";
+
+          const np = lm.next_part;
+          if (np && np.title) {
+            document.getElementById("next-eyebrow").textContent = np.duration_min ? `NEXT  ·  ${np.duration_min}M` : "NEXT";
+            document.getElementById("next-title").textContent = np.title;
+            document.getElementById("next-speaker").textContent = np.speaker || "";
+          } else {
+            document.getElementById("next-eyebrow").textContent = "NEXT";
+            document.getElementById("next-title").textContent = "End of Meeting";
+            document.getElementById("next-speaker").textContent = "";
+          }
+
+          const cueEl = document.getElementById("stage-cue-flash");
+          const cmCards = document.getElementById("cm-cards");
+          if (lm.stage_cue) {
+            cueEl.textContent = lm.stage_cue;
+            cueEl.classList.add("show");
+            cmCards.style.display = "none";
+          } else {
+            cueEl.classList.remove("show");
+            cmCards.style.display = "grid";
+          }
+          renderLiveTick();
+          content.classList.remove("fading");
+          return;
+        }
+
+        if (footerRow) footerRow.style.display = "flex";
+        liveStage.style.display = "none";
+
+        eyebrow.textContent = s.badge || "INFOBOARD";
+        eyebrow.style.color = accent;
+        headline.textContent = s.headline || "";
+        document.getElementById("footer-text").textContent = s.kind === "image" ? (s.headline || "") : (board.congregation || "");
+        document.getElementById("counter").textContent = `${slideIdx + 1} / ${board.slides.length}`;
+
+        if (s.kind === "image" && s.image_url) {
+          header.style.display = "none";
+          eyebrow.style.display = "none";
+          headline.style.display = "none";
+          bodyText.style.display = "none";
+          rowsGrid.style.display = "none";
+          imgStage.style.display = "flex";
+          document.getElementById("slide-img").src = s.image_url;
+        } else {
+          header.style.display = "flex";
+          eyebrow.style.display = "block";
+          headline.style.display = "block";
+          imgStage.style.display = "none";
+
+          if (Array.isArray(s.rows) && s.rows.length > 0) {
+            bodyText.style.display = "none";
+            rowsGrid.style.display = "grid";
+            rowsGrid.innerHTML = "";
+            s.rows.forEach((r) => {
+              const row = document.createElement("div");
+              row.className = "row-item";
+              row.innerHTML = `<div class="row-label">${r.label}</div><div class="row-value">${r.value}</div>`;
+              rowsGrid.appendChild(row);
+            });
+          } else {
+            rowsGrid.style.display = "none";
+            bodyText.style.display = "block";
+            bodyText.textContent = s.body || "";
+          }
+        }
+        content.classList.remove("fading");
+      };
+
+      if (animate) {
+        content.classList.add("fading");
+        setTimeout(apply, 140);
+      } else {
+        apply();
+      }
+    }
+
+    function resetRotation() {
+      if (rotateTimer) clearInterval(rotateTimer);
+      if (board && board.live_mode && board.live_mode.active) return;
+      const sec = Math.max(4, (board && board.slide_duration_sec) || 10);
+      if (board && board.slides && board.slides.length > 1) {
+        startProgress(sec);
+        rotateTimer = setInterval(() => {
+          slideIdx = (slideIdx + 1) % board.slides.length;
+          renderSlide(true);
+          startProgress(sec);
+        }, sec * 1000);
+      } else {
+        document.getElementById("progress-fill").style.width = "100%";
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!board || !board.slides || !board.slides.length) return;
+      if (e.key === "ArrowRight") { slideIdx = (slideIdx + 1) % board.slides.length; renderSlide(true); resetRotation(); }
+      if (e.key === "ArrowLeft") { slideIdx = (slideIdx - 1 + board.slides.length) % board.slides.length; renderSlide(true); resetRotation(); }
+    });
+
+    async function poll() {
+      try {
+        const headers = currentEtag ? { "If-None-Match": currentEtag } : {};
+        const res = await fetch("/api/board", { headers, cache: "no-store" });
+        if (res.status === 304) return;
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        currentEtag = res.headers.get("ETag");
+        const isFirst = !board;
+        board = await res.json();
+        if (board.live_mode) liveRem = board.live_mode.remaining_sec;
+        renderSlide(!isFirst);
+        resetRotation();
+      } catch (err) {
+        document.getElementById("footer-text").textContent = "Reconnecting…";
+      }
+    }
+
+    poll();
+    setInterval(poll, 2000);
+  </script>
+</body>
+</html>

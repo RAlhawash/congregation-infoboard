@@ -1,0 +1,25 @@
+{
+  "meetings": [
+    {
+      "date": "2026-12-06",
+      "time": "10:00",
+      "type": "Weekend Meeting",
+      "title": "Building a Strong Future",
+      "details": [
+        "Speaker: David Miller  ·  Talk #177",
+        "Watchtower: Keep Seeking First the Kingdom (Samuel Lee)",
+        "Songs: Song 46  ·  Song 139"
+      ],
+      "assignments": {
+        "Chairman": "James Carter",
+        "Watchtower": "Samuel Lee",
+        "WT Reader": "Daniel Kim",
+        "A/V Console": "Mark Evans, Noah Brooks",
+        "Stage": "Thomas Clark",
+        "Microphones": "Paul Reed, Luke Gray",
+        "Attendants": "Nathan Baker, Joshua King",
+        "Cleaning": "Group 2"
+      }
+    }
+  ]
+}
