@@ -105,8 +105,8 @@ pub fn run() {
                 })
                 .build(app)?;
 
-            // Create main native desktop window pointing to our embedded Axum server
-            let main_url: tauri::Url = format!("http://127.0.0.1:{bound_port}/")
+            // Use localhost (not 127.0.0.1) so WKWebView/WebView2 treats it as a Secure Context for microphone access
+            let main_url: tauri::Url = format!("http://localhost:{bound_port}/")
                 .parse()
                 .expect("valid local URL");
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(main_url))
