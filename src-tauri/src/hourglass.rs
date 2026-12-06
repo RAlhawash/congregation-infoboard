@@ -127,7 +127,10 @@ const SCRAPE_JS: &str = r#"
         const parts = [];
         grid.querySelectorAll('h5.my-0').forEach((h5) => {
           const title = h5.innerText.trim();
-          const row = h5.closest('.row') || h5.closest('.card-body') || h5.parentElement;
+          let row = h5.parentElement;
+          while (row && row.parentElement && row.parentElement.querySelectorAll('h5.my-0').length === 1) {
+            row = row.parentElement;
+          }
           const rowText = row ? row.innerText : '';
           const durMatch = rowText.match(/(\d+)\s*min\.?/i);
           const btns = row
