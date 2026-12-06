@@ -351,7 +351,7 @@ impl BoardEngine {
             if let Some(iv) = p.get("interval_min").and_then(|v| v.as_i64()) {
                 u.insert("interval_min".to_string(), json!(iv.clamp(5, 10080)));
             }
-            for b in ["show_browser", "use_default_chrome_profile"] {
+            for b in ["show_browser", "use_default_chrome_profile", "has_signed_in"] {
                 if let Some(v) = p.get(b).and_then(|x| x.as_bool()) {
                     u.insert(b.to_string(), json!(v));
                 }

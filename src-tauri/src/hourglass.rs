@@ -78,10 +78,86 @@ const LOGIN_CHECK_JS: &str = r#"
   fetch('http://127.0.0.1:8085/api/sync/run', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({})
+    body: JSON.stringify({ headed: window.__infoboardStartupSilent ? false : undefined })
   }).catch(() => {});
 })();
 "#;
+
+pub fn auto_sync_on_startup(app: AppHandle, engine: Arc<Mutex<BoardEngine>>) {
+    let (should_try, login_url, profile_dir) = {
+        let Ok(eng) = engine.lock() else { return };
+        let raw = eng.load_sync_raw();
+        let marked = raw["has_signed_in"].as_bool().unwrap_or(false);
+        let dir = eng.data_dir.join("webview_profile");
+        let has_profile_files = std::fs::read_dir(&dir)
+            .map(|mut rd| rd.next().is_some())
+            .unwrap_or(false);
+        let url = raw["login_url"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("https://app.hourglass-app.com/v2/page/app")
+            .to_string();
+        (marked || has_profile_files, url, dir)
+    };
+
+    if !should_try {
+        return;
+    }
+
+    tauri::async_runtime::spawn(async move {
+        // Let the main Operator Console finish loading first
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        if engine.lock().map(|e| e.sync_running).unwrap_or(true) {
+            return;
+        }
+        let Ok(parsed) = login_url.parse::<tauri::Url>() else { return };
+        if let Ok(eng) = engine.lock() {
+            eng.append_sync_log("Checking saved Hourglass session on startup...");
+        }
+
+        if app.get_webview_window("hourglass_sync").is_none() {
+            #[allow(unused_mut)]
+            let mut builder = WebviewWindowBuilder::new(&app, "hourglass_sync", WebviewUrl::External(parsed))
+                .title("Hourglass Sync")
+                .inner_size(1100.0, 760.0)
+                .visible(false);
+            #[cfg(target_os = "windows")]
+            {
+                builder = builder.data_directory(profile_dir);
+            }
+            #[cfg(not(target_os = "windows"))]
+            let _ = profile_dir;
+            if builder.build().is_err() {
+                return;
+            }
+        }
+
+        // Wait for Hourglass SPA to load and check if already authenticated
+        let mut started = false;
+        for _ in 0..8 {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            if engine.lock().map(|e| e.sync_running).unwrap_or(false) {
+                started = true;
+                break;
+            }
+            if let Some(win) = app.get_webview_window("hourglass_sync") {
+                let _ = win.eval("window.__infoboardStartupSilent = true;");
+                let _ = win.eval(LOGIN_CHECK_JS);
+            } else {
+                break;
+            }
+        }
+
+        if !started {
+            if let Some(win) = app.get_webview_window("hourglass_sync") {
+                let _ = win.close();
+            }
+            if let Ok(eng) = engine.lock() {
+                eng.append_sync_log("Startup sync skipped (Hourglass session not active; click Sign in to reconnect).");
+            }
+        }
+    });
+}
 
 pub fn open_login_window(app: &AppHandle, engine: &Arc<Mutex<BoardEngine>>) -> Result<Value, String> {
     let (login_url, profile_dir) = {
@@ -269,8 +345,18 @@ pub fn ingest_scraped_page(engine: &mut BoardEngine, payload: &Value) -> Value {
     }
 
     if saved_pdfs > 0 {
+        let mut cfg = engine.load_sync_raw();
+        if let Some(obj) = cfg.as_object_mut() {
+            obj.insert("has_signed_in".to_string(), json!(true));
+        }
+        engine.save_sync_config(&cfg);
         engine.append_sync_log(&format!("Imported {saved_pdfs} document(s) from Hourglass Information Board."));
     } else if !text.trim().is_empty() {
+        let mut cfg = engine.load_sync_raw();
+        if let Some(obj) = cfg.as_object_mut() {
+            obj.insert("has_signed_in".to_string(), json!(true));
+        }
+        engine.save_sync_config(&cfg);
         let preview: String = text.lines().take(3).collect::<Vec<_>>().join(" | ");
         engine.append_sync_log(&format!("Captured {page_type} page ({} chars): {}", text.len(), &preview[..preview.len().min(100)]));
     }

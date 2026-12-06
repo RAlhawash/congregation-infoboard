@@ -95,6 +95,9 @@ pub fn run() {
                 .min_inner_size(900.0, 620.0)
                 .build()?;
 
+            // Automatically run a background Hourglass sync on launch if a saved login exists
+            hourglass::auto_sync_on_startup(app.handle().clone(), engine.clone());
+
             Ok(())
         })
         .run(tauri::generate_context!())
