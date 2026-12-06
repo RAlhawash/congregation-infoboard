@@ -1948,13 +1948,16 @@
     loadHdmiStatus();
     loadAudioDevices();
     checkForUpdate();
+    let lastKnownBoardVersion = null;
+    let wasSyncRunning = false;
     setInterval(async () => {
       try {
-        const [status, live] = await Promise.all([
-          fetch("/api/status", { cache: "no-store" }).then((r) => r.json()),
+        const [health, live, syncStatus] = await Promise.all([
+          fetch("/health", { cache: "no-store" }).then((r) => r.json()),
           fetch("/api/live", { cache: "no-store" }).then((r) => r.json()),
+          fetch("/api/sync/config", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null),
         ]);
-        updateTvChip(status);
+        if (health && health.status) updateTvChip(health.status);
         if (live) {
           if (live.phase) renderPhaseButtons(live.phase);
           nextMeetingStartTs = live.next_meeting_start_ts || null;
@@ -1967,13 +1970,26 @@
           renderLiveBanner();
           highlightActivePartRow();
         }
-        if ($("tab-sync").classList.contains("active")) {
-          const s = await fetch("/api/sync/config", { cache: "no-store" }).then((r) => r.json());
-          $("sync-log-box").value = (s.logs || []).join("\n") || "No sync runs yet.";
-          $("sync-status-label").textContent = s.running ? "syncing..." : (s.playwright_ready ? "playwright ready" : "install playwright");
-          $("sync-run-btn").disabled = Boolean(s.running);
-          $("sync-run-btn").textContent = s.running ? "Syncing..." : "Run sync now";
-          $("sync-stop-btn").style.display = s.running ? "inline-flex" : "none";
+        if (syncStatus) {
+          const isRunning = Boolean(syncStatus.running);
+          if ($("tab-sync").classList.contains("active")) {
+            $("sync-log-box").value = (syncStatus.logs || []).join("\n") || "No sync runs yet.";
+            $("sync-status-label").textContent = isRunning ? "syncing..." : (syncStatus.playwright_ready ? "ready" : "install playwright");
+            $("sync-run-btn").disabled = isRunning;
+            $("sync-run-btn").textContent = isRunning ? "Syncing..." : "Run sync now";
+            $("sync-stop-btn").style.display = isRunning ? "inline-flex" : "none";
+          }
+          if (wasSyncRunning && !isRunning) {
+            await loadAll();
+            toast("Sync complete — updated");
+          }
+          wasSyncRunning = isRunning;
+        }
+        if (health && typeof health.board_version === "number") {
+          if (lastKnownBoardVersion !== null && health.board_version !== lastKnownBoardVersion) {
+            await loadAll();
+          }
+          lastKnownBoardVersion = health.board_version;
         }
       } catch (_) {}
     }, 2000);

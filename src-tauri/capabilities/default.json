@@ -3,6 +3,9 @@
   "identifier": "default",
   "description": "Default desktop capabilities for Congregation InfoBoard",
   "windows": ["main", "hdmi_wall", "hourglass_sync"],
+  "remote": {
+    "urls": ["https://app.hourglass-app.com/*"]
+  },
   "permissions": [
     "core:default"
   ]

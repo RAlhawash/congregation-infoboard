@@ -592,8 +592,7 @@ async fn post_sync_ingest(
     State(state): State<AppState>,
     Json(body): Json<Value>,
 ) -> Json<Value> {
-    let mut eng = state.engine.lock().unwrap();
-    Json(hourglass::ingest_scraped_page(&mut eng, &body))
+    Json(hourglass::ingest_scraped_page(&state.engine, &body))
 }
 
 async fn get_autocue_caps(State(state): State<AppState>) -> Json<Value> {

@@ -14,11 +14,31 @@ use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 const DEFAULT_PORT: u16 = 8085;
 
+#[tauri::command]
+fn sync_ingest(
+    engine: tauri::State<'_, Arc<Mutex<BoardEngine>>>,
+    payload: serde_json::Value,
+) -> serde_json::Value {
+    hourglass::ingest_scraped_page(engine.inner(), &payload)
+}
+
+#[tauri::command]
+fn sync_autostart(
+    app: tauri::AppHandle,
+    engine: tauri::State<'_, Arc<Mutex<BoardEngine>>>,
+    silent: bool,
+) -> Result<serde_json::Value, String> {
+    let headed = if silent { Some(false) } else { None };
+    hourglass::trigger_sync(app, engine.inner().clone(), headed)
+}
+
 pub fn run() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![sync_ingest, sync_autostart])
         .setup(|app| {
             let lan_ip = get_lan_ip();
             let engine = Arc::new(Mutex::new(BoardEngine::new(lan_ip)));
+            app.manage(engine.clone());
 
             // Bind port 8085 synchronously before opening the UI window so localhost:8085 is ready immediately
             let mut bound_port = DEFAULT_PORT;
