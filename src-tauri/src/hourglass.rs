@@ -7,6 +7,41 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
+const INIT_INTERCEPT_JS: &str = r#"
+(function() {
+  if (window.__ibFetchPatched) return;
+  window.__ibFetchPatched = true;
+  window.__ibApiCache = { infoboard: null, mm: [], wm: [], cong: null };
+  const origFetch = window.fetch;
+  if (!origFetch) return;
+  window.fetch = async function(...args) {
+    const resp = await origFetch.apply(this, args);
+    try {
+      const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+      if (resp && resp.ok && url.includes('/api/v0.2/scheduling/')) {
+        const clone = resp.clone();
+        clone.json().then((data) => {
+          if (url.includes('/scheduling/infoboard')) {
+            window.__ibApiCache.infoboard = data;
+          } else if (url.includes('/scheduling/mm/meeting/')) {
+            const items = Array.isArray(data) ? data : [data];
+            window.__ibApiCache.mm.push(...items);
+          } else if (url.includes('/scheduling/wm/schedule/')) {
+            const items = Array.isArray(data) ? data : [data];
+            window.__ibApiCache.wm.push(...items);
+          } else if (url.includes('/scheduling/wm/cong')) {
+            const items = Array.isArray(data) ? data : [data];
+            const found = items.find(i => i && (i.custom_name || i.name) && !i.unmanaged);
+            if (found) window.__ibApiCache.cong = found;
+          }
+        }).catch(() => {});
+      }
+    } catch (_) {}
+    return resp;
+  };
+})();
+"#;
+
 const LOGIN_CHECK_JS: &str = r#"
 (function() {
   if (window.__infoboardAutoSyncTriggered) return;
@@ -37,16 +72,27 @@ const SCRAPE_JS: &str = r#"
   } catch (_) {}
 
   const url = location.href;
+  const cache = window.__ibApiCache || {};
   const result = { url, page_type: 'unknown' };
 
   try {
     if (url.includes('/infoboard')) {
       result.page_type = 'infoboard';
-      const r = await fetch('/api/v0.2/scheduling/infoboard', { credentials: 'include' });
-      if (r.ok) {
-        const data = await r.json();
-        result.item_links = data.itemLinks || [];
+      let links = (cache.infoboard && cache.infoboard.itemLinks) ? cache.infoboard.itemLinks : [];
+      if (!links.length) {
+        try {
+          const r = await fetch('/api/v0.2/scheduling/infoboard', { credentials: 'include' });
+          if (r.ok) {
+            const data = await r.json();
+            links = data.itemLinks || [];
+          }
+        } catch (_) {}
       }
+      result.item_links = links.map(it => ({
+        title: it.title || '',
+        url: it.url || '',
+        expiresAt: it.expiresAt || ''
+      }));
     } else if (url.includes('/scheduling/mm')) {
       result.page_type = 'mm';
       const out = [];
@@ -80,7 +126,7 @@ const SCRAPE_JS: &str = r#"
         });
         out.push({ month, day, roles, parts });
       });
-      result.weeks = out;
+      result.weeks = out.slice(0, 6);
     } else if (url.includes('/scheduling/wm')) {
       result.page_type = 'wm';
       const out = [];
@@ -100,13 +146,26 @@ const SCRAPE_JS: &str = r#"
         });
         out.push({ month, day, speaker, talkTitle, roles });
       });
-      result.cards = out;
-      const r = await fetch('/api/v0.2/scheduling/wm/cong', { credentials: 'include' });
-      if (r.ok) {
-        const payload = await r.json();
-        const items = Array.isArray(payload) ? payload : [payload];
-        const found = items.find(i => i && (i.custom_name || i.name) && !i.unmanaged);
-        if (found) result.cong = found;
+      result.cards = out.slice(0, 8);
+      if (cache.cong) {
+        result.cong = {
+          custom_name: cache.cong.custom_name || '',
+          name: cache.cong.name || '',
+          mm_time: cache.cong.mm_time || '',
+          wm_time: cache.cong.wm_time || ''
+        };
+      }
+      if (Array.isArray(cache.wm) && cache.wm.length) {
+        result.wm_api = cache.wm.slice(0, 12).map(it => ({
+          date: it.date || '',
+          opening_song: it.opening_song || null,
+          closing_song: it.closing_song || null,
+          wt: it.wt ? {
+            title: it.wt.title || '',
+            song1: it.wt.song1 || null,
+            song2: it.wt.song2 || null
+          } : null
+        }));
       }
     } else if (url.includes('/scheduling/avattendant')) {
       result.page_type = 'avattendant';
@@ -127,7 +186,7 @@ const SCRAPE_JS: &str = r#"
         });
         out.push({ month, day, groups });
       });
-      result.av = out;
+      result.av = out.slice(0, 14);
     } else if (url.includes('/scheduling/cleaning')) {
       result.page_type = 'cleaning';
       const out = [];
@@ -140,15 +199,37 @@ const SCRAPE_JS: &str = r#"
           .filter(t => t && t !== 'None Selected' && t !== 'Select');
         if (names.length) out.push({ start: m[1], end: m[2], names });
       });
-      result.cleaning = out;
+      result.cleaning = out.slice(0, 10);
     }
   } catch (e) {
     result.error = String(e);
   }
 
-  document.title = '__IB_INGEST__:' + JSON.stringify(result);
+  // Send JSON in small 1200-char chunks via document.title so WKWebView/WebView2 never truncates
+  const raw = JSON.stringify(result);
+  const chunkSize = 1200;
+  const total = Math.max(1, Math.ceil(raw.length / chunkSize));
+  const id = Date.now().toString(36);
+  for (let i = 0; i < total; i++) {
+    const slice = raw.slice(i * chunkSize, (i + 1) * chunkSize);
+    document.title = `__IB_C__:${id}:${i}:${total}:${slice}`;
+    await sleep(35);
+  }
 })();
 "#;
+
+#[derive(Default)]
+struct ChunkAssembler {
+    id: String,
+    total: usize,
+    parts: HashMap<usize, String>,
+}
+
+static CHUNKS: std::sync::OnceLock<Mutex<ChunkAssembler>> = std::sync::OnceLock::new();
+
+fn chunks_buf() -> &'static Mutex<ChunkAssembler> {
+    CHUNKS.get_or_init(|| Mutex::new(ChunkAssembler::default()))
+}
 
 #[derive(Default)]
 pub struct SyncSessionBuffer {
@@ -239,6 +320,43 @@ fn slugify(text: &str, fallback: &str) -> String {
     }
 }
 
+fn handle_chunk_title(engine: &Arc<Mutex<BoardEngine>>, rest: &str) {
+    // Format: id:idx:total:slice
+    let mut split = rest.splitn(4, ':');
+    let Some(id) = split.next() else { return };
+    let Some(idx) = split.next().and_then(|s| s.parse::<usize>().ok()) else { return };
+    let Some(total) = split.next().and_then(|s| s.parse::<usize>().ok()) else { return };
+    let Some(slice) = split.next() else { return };
+
+    let assembled = {
+        let Ok(mut asm) = chunks_buf().lock() else { return };
+        if asm.id != id {
+            asm.id = id.to_string();
+            asm.total = total;
+            asm.parts.clear();
+        }
+        asm.parts.insert(idx, slice.to_string());
+        if asm.parts.len() == asm.total && asm.total > 0 {
+            let mut full = String::new();
+            for i in 0..asm.total {
+                if let Some(p) = asm.parts.get(&i) {
+                    full.push_str(p);
+                }
+            }
+            asm.parts.clear();
+            Some(full)
+        } else {
+            None
+        }
+    };
+
+    if let Some(full_json) = assembled {
+        if let Ok(val) = serde_json::from_str::<Value>(&full_json) {
+            ingest_scraped_page(engine, &val);
+        }
+    }
+}
+
 fn ensure_sync_window(
     app: &AppHandle,
     engine: &Arc<Mutex<BoardEngine>>,
@@ -264,11 +382,14 @@ fn ensure_sync_window(
         .title(title)
         .inner_size(1100.0, 780.0)
         .visible(visible)
+        .initialization_script(INIT_INTERCEPT_JS)
         .on_document_title_changed(move |_win, new_title| {
             if new_title == "__IB_LOGIN__" {
                 let _ = trigger_sync(cb_app.clone(), cb_eng.clone(), None);
             } else if new_title == "__IB_LOGIN_SILENT__" {
                 let _ = trigger_sync(cb_app.clone(), cb_eng.clone(), Some(false));
+            } else if let Some(rest) = new_title.strip_prefix("__IB_C__:") {
+                handle_chunk_title(&cb_eng, rest);
             } else if let Some(raw_json) = new_title.strip_prefix("__IB_INGEST__:") {
                 if let Ok(val) = serde_json::from_str::<Value>(raw_json) {
                     ingest_scraped_page(&cb_eng, &val);
@@ -459,7 +580,7 @@ pub fn trigger_sync(
                 if let Some(win) = app.get_webview_window("hourglass_sync") {
                     let _ = win.eval(SCRAPE_JS);
                 }
-                tokio::time::sleep(Duration::from_secs(4)).await;
+                tokio::time::sleep(Duration::from_secs(5)).await;
             }
         }
 
@@ -475,6 +596,25 @@ pub fn trigger_sync(
     });
 
     Ok(status_snapshot)
+}
+
+fn fmt_song(song_val: Option<&Value>, fallback: &str) -> (String, String) {
+    if let Some(v) = song_val {
+        if let Some(obj) = v.as_object() {
+            if let Some(num) = obj.get("number").and_then(|n| n.as_i64().or_else(|| n.as_str().and_then(|s| s.parse().ok()))) {
+                let ttl = obj.get("title").and_then(|t| t.as_str()).unwrap_or("").trim().to_string();
+                return (format!("Song {num}"), ttl);
+            }
+        } else if let Some(n) = v.as_i64() {
+            return (format!("Song {n}"), String::new());
+        } else if let Some(s) = v.as_str() {
+            let t = s.trim();
+            if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
+                return (format!("Song {t}"), String::new());
+            }
+        }
+    }
+    (fallback.to_string(), String::new())
 }
 
 pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) -> Value {
@@ -622,10 +762,24 @@ pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) ->
                         buf.congregation = cname.to_string();
                     }
                     if let Some(mt) = cong.get("mm_time").and_then(|v| v.as_str()) {
-                        buf.midweek_time = mt.chars().take(5).collect();
+                        if !mt.is_empty() {
+                            buf.midweek_time = mt.chars().take(5).collect();
+                        }
                     }
                     if let Some(wt) = cong.get("wm_time").and_then(|v| v.as_str()) {
-                        buf.weekend_time = wt.chars().take(5).collect();
+                        if !wt.is_empty() {
+                            buf.weekend_time = wt.chars().take(5).collect();
+                        }
+                    }
+                }
+                let mut wm_api_map: HashMap<String, Value> = HashMap::new();
+                if let Some(api_arr) = payload["wm_api"].as_array() {
+                    for row in api_arr {
+                        if let Some(d) = row["date"].as_str() {
+                            if d.len() >= 10 {
+                                wm_api_map.insert(d[..10].to_string(), row.clone());
+                            }
+                        }
                     }
                 }
                 let cards = payload["cards"].as_array().cloned().unwrap_or_default();
@@ -643,6 +797,15 @@ pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) ->
                     }
                     let speaker = format_person_name(c["speaker"].as_str().unwrap_or(""));
                     let (talk_num, talk_clean) = format_talk_title(c["talkTitle"].as_str().unwrap_or(""));
+                    let api_row = wm_api_map.get(&iso);
+                    let wt_obj = api_row.and_then(|r| r.get("wt")).and_then(|w| w.as_object());
+                    let wt_title = wt_obj
+                        .and_then(|w| w.get("title"))
+                        .and_then(|t| t.as_str())
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("Watchtower Study");
+
                     let mut roles: HashMap<String, String> = HashMap::new();
                     let mut song_str = String::new();
                     if let Some(rm) = c["roles"].as_object() {
@@ -658,6 +821,17 @@ pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) ->
                             }
                         }
                     }
+                    let song_json = json!(song_str);
+                    let (open_s, open_t) = fmt_song(
+                        api_row.and_then(|r| r.get("opening_song")).filter(|v| !v.is_null()).or(Some(&song_json)),
+                        "Opening Song",
+                    );
+                    let (mid_s, mid_t) = fmt_song(wt_obj.and_then(|w| w.get("song1")), "Middle Song");
+                    let (close_s, close_t) = fmt_song(
+                        api_row.and_then(|r| r.get("closing_song")).filter(|v| !v.is_null()).or_else(|| wt_obj.and_then(|w| w.get("song2"))),
+                        "Concluding Song",
+                    );
+
                     let mut assignments = Map::new();
                     if let Some(v) = roles.get("Chairman") {
                         assignments.insert("Chairman".to_string(), json!(v));
@@ -683,24 +857,27 @@ pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) ->
                         }));
                     }
                     if let Some(v) = roles.get("Watchtower Conductor") {
-                        details.push(json!(format!("Watchtower: {v}")));
+                        details.push(json!(format!("Watchtower: {wt_title} ({v})")));
                     }
-                    let open_song = if !song_str.is_empty() && song_str.chars().all(|ch| ch.is_ascii_digit()) {
-                        format!("Song {song_str} & Prayer")
-                    } else {
-                        "Opening Song & Prayer".to_string()
-                    };
+                    let songs_summary: Vec<&str> = [open_s.as_str(), mid_s.as_str(), close_s.as_str()]
+                        .into_iter()
+                        .filter(|s| s.starts_with("Song "))
+                        .collect();
+                    if !songs_summary.is_empty() {
+                        details.push(json!(format!("Songs: {}", songs_summary.join("  ·  "))));
+                    }
+
                     let open_sp = roles
                         .get("Opening Prayer")
                         .or_else(|| roles.get("Chairman"))
                         .cloned()
                         .unwrap_or_default();
                     let live_parts = vec![
-                        json!({"section": "OPENING", "title": open_song, "speaker": open_sp, "notes": "", "duration_min": 5}),
+                        json!({"section": "OPENING", "title": if open_s.starts_with("Song ") { format!("{open_s} & Prayer") } else { "Song & Prayer".to_string() }, "speaker": open_sp, "notes": open_t, "duration_min": 5}),
                         json!({"section": "PUBLIC TALK", "title": if talk_clean.is_empty() { "Public Talk" } else { &talk_clean }, "speaker": speaker, "notes": if talk_num.is_empty() { String::new() } else { format!("Talk #{talk_num}") }, "duration_min": 30}),
-                        json!({"section": "SONG", "title": "Middle Song", "speaker": "", "notes": "", "duration_min": 5}),
-                        json!({"section": "WATCHTOWER STUDY", "title": "Watchtower Study", "speaker": roles.get("Watchtower Conductor").cloned().unwrap_or_default(), "notes": roles.get("Watchtower Reader").map(|r| format!("Reader: {r}")).unwrap_or_default(), "duration_min": 60}),
-                        json!({"section": "CLOSING", "title": "Concluding Song & Prayer", "speaker": roles.get("Closing Prayer").or_else(|| roles.get("Chairman")).cloned().unwrap_or_default(), "notes": "", "duration_min": 5}),
+                        json!({"section": "SONG", "title": if mid_t.is_empty() { mid_s } else { format!("{mid_s} - {mid_t}") }, "speaker": "", "notes": "", "duration_min": 5}),
+                        json!({"section": "WATCHTOWER STUDY", "title": wt_title, "speaker": roles.get("Watchtower Conductor").cloned().unwrap_or_default(), "notes": roles.get("Watchtower Reader").map(|r| format!("Reader: {r}")).unwrap_or_default(), "duration_min": 60}),
+                        json!({"section": "CLOSING", "title": if close_s.starts_with("Song ") { format!("{close_s} & Prayer") } else { "Song & Prayer".to_string() }, "speaker": roles.get("Closing Prayer").or_else(|| roles.get("Chairman")).cloned().unwrap_or_default(), "notes": close_t, "duration_min": 5}),
                     ];
                     parsed.push(json!({
                         "date": iso,
