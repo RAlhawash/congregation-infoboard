@@ -1758,7 +1758,7 @@
       const res = await fetch("/api/sync/login-browser", { method: "POST" });
       const data = await res.json();
       if (res.ok) {
-        toast(`Opened normal ${data.browser} — sign in, then close window & click Run sync`);
+        toast(data.auto_sync ? "Sign in to Hourglass — sync will start automatically once logged in" : `Opened normal ${data.browser} — sign in, then close window & click Run sync`);
       } else {
         toast(data.error || "Could not open browser");
       }

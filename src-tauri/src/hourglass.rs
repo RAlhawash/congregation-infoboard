@@ -60,6 +60,29 @@ const SCRAPE_JS: &str = r#"
 })();
 "#;
 
+const LOGIN_CHECK_JS: &str = r#"
+(function() {
+  if (window.__infoboardAutoSyncTriggered) return;
+  const host = (location.hostname || '').toLowerCase();
+  const path = (location.pathname || '').toLowerCase();
+  if (!host.includes('hourglass-app.com')) return;
+  if (path.includes('login') || path.includes('signin') || path.includes('auth')) return;
+  if (document.querySelector('input[type="password"]')) return;
+  const hasAppNav = !!document.querySelector('a[href*="/scheduling"], a[href*="/infoboard"], nav, [role="navigation"]');
+  const bodyText = (document.body && document.body.innerText) ? document.body.innerText : '';
+  const looksSignedIn = hasAppNav && (
+    /information board|scheduling|midweek|weekend|publishers|congregation/i.test(bodyText)
+  );
+  if (!looksSignedIn) return;
+  window.__infoboardAutoSyncTriggered = true;
+  fetch('http://127.0.0.1:8085/api/sync/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  }).catch(() => {});
+})();
+"#;
+
 pub fn open_login_window(app: &AppHandle, engine: &Arc<Mutex<BoardEngine>>) -> Result<Value, String> {
     let (login_url, profile_dir) = {
         let eng = engine.lock().map_err(|_| "lock poisoned".to_string())?;
@@ -71,35 +94,54 @@ pub fn open_login_window(app: &AppHandle, engine: &Arc<Mutex<BoardEngine>>) -> R
             .to_string();
         let dir = eng.data_dir.join("webview_profile");
         let _ = std::fs::create_dir_all(&dir);
-        eng.append_sync_log(&format!("Opened Hourglass login window: {url}"));
+        eng.append_sync_log(&format!("Opened Hourglass login window: {url} (auto-sync armed after sign-in)"));
         (url, dir)
     };
 
     if let Some(existing) = app.get_webview_window("hourglass_sync") {
         let _ = existing.show();
         let _ = existing.set_focus();
-        return Ok(json!({"opened": true, "browser": "tauri-webview"}));
+    } else {
+        let parsed: tauri::Url = login_url.parse().map_err(|e| format!("Invalid URL: {e}"))?;
+        #[allow(unused_mut)]
+        let mut builder = WebviewWindowBuilder::new(app, "hourglass_sync", WebviewUrl::External(parsed))
+            .title("Sign in to Hourglass")
+            .inner_size(1100.0, 780.0)
+            .visible(true);
+
+        #[cfg(target_os = "windows")]
+        {
+            builder = builder.data_directory(profile_dir);
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = profile_dir;
+
+        builder
+            .build()
+            .map_err(|e| format!("Failed to open Hourglass window: {e}"))?;
     }
 
-    let parsed: tauri::Url = login_url.parse().map_err(|e| format!("Invalid URL: {e}"))?;
-    #[allow(unused_mut)]
-    let mut builder = WebviewWindowBuilder::new(app, "hourglass_sync", WebviewUrl::External(parsed))
-        .title("Sign in to Hourglass")
-        .inner_size(1100.0, 780.0)
-        .visible(true);
+    // Watch for successful Hourglass login and automatically trigger sync
+    let watch_app = app.clone();
+    let watch_eng = engine.clone();
+    tauri::async_runtime::spawn(async move {
+        // Give initial redirect to login screen a couple seconds before polling
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        for _ in 0..180 {
+            let already_running = watch_eng.lock().map(|e| e.sync_running).unwrap_or(true);
+            if already_running {
+                break;
+            }
+            if let Some(win) = watch_app.get_webview_window("hourglass_sync") {
+                let _ = win.eval(LOGIN_CHECK_JS);
+            } else {
+                break;
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+    });
 
-    #[cfg(target_os = "windows")]
-    {
-        builder = builder.data_directory(profile_dir);
-    }
-    #[cfg(not(target_os = "windows"))]
-    let _ = profile_dir;
-
-    builder
-        .build()
-        .map_err(|e| format!("Failed to open Hourglass window: {e}"))?;
-
-    Ok(json!({"opened": true, "browser": "tauri-webview"}))
+    Ok(json!({"opened": true, "browser": "tauri-webview", "auto_sync": true}))
 }
 
 pub fn stop_sync(app: &AppHandle, engine: &Arc<Mutex<BoardEngine>>) -> Value {
