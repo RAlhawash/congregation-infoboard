@@ -1,6 +1,6 @@
 [package]
 name = "congregation-infoboard"
-version = "2.0.0"
+version = "2.0.1"
 description = "Kingdom Hall Information Board & Confidence Monitor"
 authors = ["RAlhawash"]
 edition = "2021"

@@ -14,8 +14,8 @@ jobs:
     name: Run Test Suite
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Run unit tests
@@ -26,10 +26,10 @@ jobs:
     needs: test
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Tauri CLI
         run: npm ci
@@ -42,7 +42,7 @@ jobs:
           $exe = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter "*.exe" | Select-Object -First 1
           Copy-Item $exe.FullName -Destination dist/release/InfoBoard-Setup-Windows.exe
       - name: Upload Windows Installer Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: InfoBoard-Setup-Windows
           path: dist/release/InfoBoard-Setup-Windows.exe
@@ -52,10 +52,10 @@ jobs:
     needs: test
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Tauri CLI
         run: npm ci
@@ -66,7 +66,7 @@ jobs:
           mkdir -p dist/release
           cp src-tauri/target/release/bundle/dmg/*.dmg dist/release/InfoBoard-macOS.dmg
       - name: Upload macOS Installer Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: InfoBoard-macOS
           path: dist/release/InfoBoard-macOS.dmg
@@ -78,17 +78,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download Windows Installer
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: InfoBoard-Setup-Windows
           path: release-assets
       - name: Download macOS Installer
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: InfoBoard-macOS
           path: release-assets
       - name: Publish Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |
