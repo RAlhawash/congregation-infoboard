@@ -4,5 +4,7 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Congregation InfoBoard uses your microphone or sound-board input for optional Auto-Cue speech and pause detection.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Congregation InfoBoard uses on-device speech recognition for optional Auto-Cue spoken transition detection.</string>
 </dict>
 </plist>

@@ -1428,19 +1428,26 @@
 
     function acStartBrowserSpeech() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return false;
+      if (!SR) {
+        acLog("Browser SpeechRecognition API unavailable — using /api/transcribe");
+        return false;
+      }
       try {
         const rec = new SR();
         rec.continuous = true;
-        rec.interimResults = false;
+        rec.interimResults = true;
         rec.lang = "en-US";
         rec.onresult = async (ev) => {
           if (!acListening) return;
+          let interim = "";
           for (let i = ev.resultIndex; i < ev.results.length; i++) {
             const res = ev.results[i];
-            if (!res.isFinal) continue;
             const text = (res[0] && res[0].transcript || "").trim();
             if (!text) continue;
+            if (!res.isFinal) {
+              interim += (interim ? " " : "") + text;
+              continue;
+            }
             acChunks.push(text);
             $("ac-transcript").textContent = acChunks.slice(-5).join(" ");
             if (acArmed) {
@@ -1448,6 +1455,15 @@
               continue;
             }
             acAnalyze(acChunks.slice(-3).join(" "));
+          }
+          if (interim) {
+            const base = acChunks.slice(-4).join(" ");
+            $("ac-transcript").textContent = base ? `${base} ${interim}` : interim;
+          }
+        };
+        rec.onerror = (ev) => {
+          if (ev && ev.error && ev.error !== "no-speech" && ev.error !== "aborted") {
+            acLog(`Speech recognition: ${ev.error}`);
           }
         };
         rec.onend = () => {
@@ -1458,7 +1474,8 @@
         rec.start();
         acSpeechRec = rec;
         return true;
-      } catch (_) {
+      } catch (err) {
+        acLog(`Speech recognition init error: ${err.message || err}`);
         return false;
       }
     }
