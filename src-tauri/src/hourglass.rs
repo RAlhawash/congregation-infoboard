@@ -205,15 +205,15 @@ const SCRAPE_JS: &str = r#"
     result.error = String(e);
   }
 
-  // Send JSON in small 1200-char chunks via document.title so WKWebView/WebView2 never truncates
+  // Send JSON in 2200-char chunks spaced 220ms apart so WKWebView KVO never coalesces title updates
   const raw = JSON.stringify(result);
-  const chunkSize = 1200;
+  const chunkSize = 2200;
   const total = Math.max(1, Math.ceil(raw.length / chunkSize));
   const id = Date.now().toString(36);
   for (let i = 0; i < total; i++) {
     const slice = raw.slice(i * chunkSize, (i + 1) * chunkSize);
     document.title = `__IB_C__:${id}:${i}:${total}:${slice}`;
-    await sleep(35);
+    if (i + 1 < total) await sleep(220);
   }
 })();
 "#;
@@ -240,6 +240,7 @@ pub struct SyncSessionBuffer {
     pub congregation: String,
     pub midweek_time: String,
     pub weekend_time: String,
+    pub pages_ingested: usize,
 }
 
 static SYNC_BUF: std::sync::OnceLock<Mutex<SyncSessionBuffer>> = std::sync::OnceLock::new();
@@ -575,12 +576,20 @@ pub fn trigger_sync(
             }
 
             if let Ok(parsed) = url.parse::<tauri::Url>() {
+                let before_count = sync_buf().lock().map(|b| b.pages_ingested).unwrap_or(0);
                 let _ = ensure_sync_window(&app, &engine, parsed, "Hourglass Sync", show_win, profile_dir.clone());
-                tokio::time::sleep(Duration::from_secs(4)).await;
+                tokio::time::sleep(Duration::from_secs(3)).await;
                 if let Some(win) = app.get_webview_window("hourglass_sync") {
                     let _ = win.eval(SCRAPE_JS);
                 }
-                tokio::time::sleep(Duration::from_secs(5)).await;
+                // Wait dynamically until this page's chunks finish assembling (up to 10s)
+                for _ in 0..40 {
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                    let cur = sync_buf().lock().map(|b| b.pages_ingested).unwrap_or(0);
+                    if cur > before_count {
+                        break;
+                    }
+                }
             }
         }
 
@@ -634,6 +643,9 @@ pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) ->
     }
 
     if page_type == "infoboard" {
+        if let Ok(mut buf) = sync_buf().lock() {
+            buf.pages_ingested += 1;
+        }
         let items = payload["item_links"].as_array().cloned().unwrap_or_default();
         let eng_clone = engine.clone();
         tauri::async_runtime::spawn(async move {
@@ -643,6 +655,7 @@ pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) ->
     }
 
     if let Ok(mut buf) = sync_buf().lock() {
+        buf.pages_ingested += 1;
         match page_type {
             "mm" => {
                 let weeks = payload["weeks"].as_array().cloned().unwrap_or_default();
