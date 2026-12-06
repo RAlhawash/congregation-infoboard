@@ -23,23 +23,14 @@ const LOGIN_CHECK_JS: &str = r#"
   if (!looksSignedIn) return;
   window.__infoboardAutoSyncTriggered = true;
   const silent = !!window.__infoboardStartupSilent;
-  if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
-    window.__TAURI_INTERNALS__.invoke('sync_autostart', { silent }).catch(() => {});
-  } else {
-    fetch('http://127.0.0.1:8085/api/sync/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ headed: silent ? false : undefined })
-    }).catch(() => {});
-  }
+  document.title = silent ? '__IB_LOGIN_SILENT__' : '__IB_LOGIN__';
 })();
 "#;
 
 const SCRAPE_JS: &str = r#"
 (async function() {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  await sleep(2200);
-  // Dismiss any Hourglass modal dialogs
+  await sleep(1800);
   try {
     const closeBtn = document.querySelector('[role="dialog"] button.btn-close, [role="dialog"] button[aria-label="Close"]');
     if (closeBtn) { closeBtn.click(); await sleep(300); }
@@ -48,70 +39,68 @@ const SCRAPE_JS: &str = r#"
   const url = location.href;
   const result = { url, page_type: 'unknown' };
 
-  if (url.includes('/infoboard')) {
-    result.page_type = 'infoboard';
-    try {
+  try {
+    if (url.includes('/infoboard')) {
+      result.page_type = 'infoboard';
       const r = await fetch('/api/v0.2/scheduling/infoboard', { credentials: 'include' });
       if (r.ok) {
         const data = await r.json();
         result.item_links = data.itemLinks || [];
       }
-    } catch (_) {}
-  } else if (url.includes('/scheduling/mm')) {
-    result.page_type = 'mm';
-    const out = [];
-    document.querySelectorAll('#mainContent .week-grid').forEach((grid) => {
-      const month = grid.querySelector('.calendar-day .card-header')?.innerText?.trim() || '';
-      const day = grid.querySelector('.calendar-day .fs-1, .calendar-day .card-body')?.innerText?.trim() || '';
-      const parts = [];
-      grid.querySelectorAll('h5.my-0').forEach((h5) => {
-        const title = h5.innerText.trim();
-        const row = h5.closest('.row, .card-body, .d-flex') || h5.parentElement;
-        const rowText = row ? row.innerText : '';
-        const durMatch = rowText.match(/(\d+)\s*min\.?/i);
-        const btns = row
-          ? Array.from(row.querySelectorAll('.dropdown-bounded button.dropdown-toggle, button.dropdown-toggle'))
-              .map(b => b.innerText.trim())
-              .filter(t => t && !['Edit', 'None Selected', 'Select'].includes(t))
-          : [];
-        parts.push({
-          title,
-          duration_min: durMatch ? parseInt(durMatch[1], 10) : 10,
-          speaker: btns[0] || '',
-          assistant: btns[1] || ''
+    } else if (url.includes('/scheduling/mm')) {
+      result.page_type = 'mm';
+      const out = [];
+      document.querySelectorAll('#mainContent .week-grid').forEach((grid) => {
+        const month = grid.querySelector('.calendar-day .card-header')?.innerText?.trim() || '';
+        const day = grid.querySelector('.calendar-day .fs-1, .calendar-day .card-body')?.innerText?.trim() || '';
+        const parts = [];
+        grid.querySelectorAll('h5.my-0').forEach((h5) => {
+          const title = h5.innerText.trim();
+          const row = h5.closest('.row, .card-body, .d-flex') || h5.parentElement;
+          const rowText = row ? row.innerText : '';
+          const durMatch = rowText.match(/(\d+)\s*min\.?/i);
+          const btns = row
+            ? Array.from(row.querySelectorAll('.dropdown-bounded button.dropdown-toggle, button.dropdown-toggle'))
+                .map(b => b.innerText.trim())
+                .filter(t => t && !['Edit', 'None Selected', 'Select'].includes(t))
+            : [];
+          parts.push({
+            title,
+            duration_min: durMatch ? parseInt(durMatch[1], 10) : 10,
+            speaker: btns[0] || '',
+            assistant: btns[1] || ''
+          });
         });
+        const roles = {};
+        grid.querySelectorAll('.dropdown-bounded button.dropdown-toggle').forEach((btn) => {
+          const val = btn.innerText.trim();
+          if (!val || val === 'None Selected' || val === 'Select') return;
+          const lbl = (btn.parentElement?.previousElementSibling?.innerText || '').trim();
+          if (lbl && lbl.length < 36 && !roles[lbl]) roles[lbl] = val;
+        });
+        out.push({ month, day, roles, parts });
       });
-      const roles = {};
-      grid.querySelectorAll('.dropdown-bounded button.dropdown-toggle').forEach((btn) => {
-        const val = btn.innerText.trim();
-        if (!val || val === 'None Selected' || val === 'Select') return;
-        const lbl = (btn.parentElement?.previousElementSibling?.innerText || '').trim();
-        if (lbl && lbl.length < 36 && !roles[lbl]) roles[lbl] = val;
+      result.weeks = out;
+    } else if (url.includes('/scheduling/wm')) {
+      result.page_type = 'wm';
+      const out = [];
+      document.querySelectorAll('#mainContent .card').forEach((card) => {
+        const cal = card.querySelector('.calendar-day');
+        if (!cal) return;
+        const month = cal.querySelector('.card-header')?.innerText?.trim() || '';
+        const day = cal.querySelector('.fs-1, .card-body')?.innerText?.trim() || '';
+        const speaker = card.querySelector('h4.fw-bold')?.innerText?.trim() || '';
+        const h5s = Array.from(card.querySelectorAll('h5')).map(e => e.innerText.trim());
+        const talkTitle = h5s.find(t => !/^(Incoming|Outgoing)$/i.test(t)) || '';
+        const roles = {};
+        card.querySelectorAll('.dropdown-bounded button.dropdown-toggle').forEach((btn) => {
+          const val = btn.innerText.trim();
+          const lbl = (btn.parentElement?.previousElementSibling?.innerText || '').trim();
+          if (lbl && val && val !== 'None Selected' && val !== 'Select') roles[lbl] = val;
+        });
+        out.push({ month, day, speaker, talkTitle, roles });
       });
-      out.push({ month, day, roles, parts });
-    });
-    result.weeks = out;
-  } else if (url.includes('/scheduling/wm')) {
-    result.page_type = 'wm';
-    const out = [];
-    document.querySelectorAll('#mainContent .card').forEach((card) => {
-      const cal = card.querySelector('.calendar-day');
-      if (!cal) return;
-      const month = cal.querySelector('.card-header')?.innerText?.trim() || '';
-      const day = cal.querySelector('.fs-1, .card-body')?.innerText?.trim() || '';
-      const speaker = card.querySelector('h4.fw-bold')?.innerText?.trim() || '';
-      const h5s = Array.from(card.querySelectorAll('h5')).map(e => e.innerText.trim());
-      const talkTitle = h5s.find(t => !/^(Incoming|Outgoing)$/i.test(t)) || '';
-      const roles = {};
-      card.querySelectorAll('.dropdown-bounded button.dropdown-toggle').forEach((btn) => {
-        const val = btn.innerText.trim();
-        const lbl = (btn.parentElement?.previousElementSibling?.innerText || '').trim();
-        if (lbl && val && val !== 'None Selected' && val !== 'Select') roles[lbl] = val;
-      });
-      out.push({ month, day, speaker, talkTitle, roles });
-    });
-    result.cards = out;
-    try {
+      result.cards = out;
       const r = await fetch('/api/v0.2/scheduling/wm/cong', { credentials: 'include' });
       if (r.ok) {
         const payload = await r.json();
@@ -119,55 +108,45 @@ const SCRAPE_JS: &str = r#"
         const found = items.find(i => i && (i.custom_name || i.name) && !i.unmanaged);
         if (found) result.cong = found;
       }
-    } catch (_) {}
-  } else if (url.includes('/scheduling/avattendant')) {
-    result.page_type = 'avattendant';
-    const out = [];
-    document.querySelectorAll('#mainContent .card').forEach((card) => {
-      const cal = card.querySelector('.calendar-day');
-      if (!cal) return;
-      const month = cal.querySelector('.card-header')?.innerText?.trim() || '';
-      const day = cal.querySelector('.fs-1, .card-body')?.innerText?.trim() || '';
-      const groups = {};
-      card.querySelectorAll('.col-12.col-sm-6.col-lg-3, .col-lg-3').forEach((col) => {
-        const header = col.firstElementChild?.innerText?.trim() || '';
-        if (!header) return;
-        const names = Array.from(col.querySelectorAll('button.dropdown-toggle'))
+    } else if (url.includes('/scheduling/avattendant')) {
+      result.page_type = 'avattendant';
+      const out = [];
+      document.querySelectorAll('#mainContent .card').forEach((card) => {
+        const cal = card.querySelector('.calendar-day');
+        if (!cal) return;
+        const month = cal.querySelector('.card-header')?.innerText?.trim() || '';
+        const day = cal.querySelector('.fs-1, .card-body')?.innerText?.trim() || '';
+        const groups = {};
+        card.querySelectorAll('.col-12.col-sm-6.col-lg-3, .col-lg-3').forEach((col) => {
+          const header = col.firstElementChild?.innerText?.trim() || '';
+          if (!header) return;
+          const names = Array.from(col.querySelectorAll('button.dropdown-toggle'))
+            .map(b => b.innerText.trim())
+            .filter(t => t && t !== 'None Selected' && t !== 'Select');
+          if (names.length) groups[header] = names;
+        });
+        out.push({ month, day, groups });
+      });
+      result.av = out;
+    } else if (url.includes('/scheduling/cleaning')) {
+      result.page_type = 'cleaning';
+      const out = [];
+      document.querySelectorAll('#mainContent .card').forEach((card) => {
+        const header = card.querySelector('.card-header')?.innerText?.trim() || '';
+        const m = header.match(/(\d{4}-\d{2}-\d{2})\s*[–-]\s*(\d{4}-\d{2}-\d{2})/);
+        if (!m) return;
+        const names = Array.from(card.querySelectorAll('button.dropdown-toggle'))
           .map(b => b.innerText.trim())
           .filter(t => t && t !== 'None Selected' && t !== 'Select');
-        if (names.length) groups[header] = names;
+        if (names.length) out.push({ start: m[1], end: m[2], names });
       });
-      out.push({ month, day, groups });
-    });
-    result.av = out;
-  } else if (url.includes('/scheduling/cleaning')) {
-    result.page_type = 'cleaning';
-    const out = [];
-    document.querySelectorAll('#mainContent .card').forEach((card) => {
-      const header = card.querySelector('.card-header')?.innerText?.trim() || '';
-      const m = header.match(/(\d{4}-\d{2}-\d{2})\s*[–-]\s*(\d{4}-\d{2}-\d{2})/);
-      if (!m) return;
-      const names = Array.from(card.querySelectorAll('button.dropdown-toggle'))
-        .map(b => b.innerText.trim())
-        .filter(t => t && t !== 'None Selected' && t !== 'Select');
-      if (names.length) out.push({ start: m[1], end: m[2], names });
-    });
-    result.cleaning = out;
+      result.cleaning = out;
+    }
+  } catch (e) {
+    result.error = String(e);
   }
 
-  if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
-    try {
-      await window.__TAURI_INTERNALS__.invoke('sync_ingest', { payload: result });
-    } catch (_) {}
-  } else {
-    try {
-      await fetch('http://127.0.0.1:8085/api/sync/ingest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(result)
-      });
-    } catch (_) {}
-  }
+  document.title = '__IB_INGEST__:' + JSON.stringify(result);
 })();
 "#;
 
@@ -260,6 +239,56 @@ fn slugify(text: &str, fallback: &str) -> String {
     }
 }
 
+fn ensure_sync_window(
+    app: &AppHandle,
+    engine: &Arc<Mutex<BoardEngine>>,
+    url: tauri::Url,
+    title: &str,
+    visible: bool,
+    profile_dir: std::path::PathBuf,
+) -> Result<(), String> {
+    if let Some(existing) = app.get_webview_window("hourglass_sync") {
+        let _ = existing.navigate(url);
+        if visible {
+            let _ = existing.show();
+            let _ = existing.set_focus();
+        }
+        return Ok(());
+    }
+
+    let cb_app = app.clone();
+    let cb_eng = engine.clone();
+
+    #[allow(unused_mut)]
+    let mut builder = WebviewWindowBuilder::new(app, "hourglass_sync", WebviewUrl::External(url))
+        .title(title)
+        .inner_size(1100.0, 780.0)
+        .visible(visible)
+        .on_document_title_changed(move |_win, new_title| {
+            if new_title == "__IB_LOGIN__" {
+                let _ = trigger_sync(cb_app.clone(), cb_eng.clone(), None);
+            } else if new_title == "__IB_LOGIN_SILENT__" {
+                let _ = trigger_sync(cb_app.clone(), cb_eng.clone(), Some(false));
+            } else if let Some(raw_json) = new_title.strip_prefix("__IB_INGEST__:") {
+                if let Ok(val) = serde_json::from_str::<Value>(raw_json) {
+                    ingest_scraped_page(&cb_eng, &val);
+                }
+            }
+        });
+
+    #[cfg(target_os = "windows")]
+    {
+        builder = builder.data_directory(profile_dir);
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = profile_dir;
+
+    builder
+        .build()
+        .map_err(|e| format!("Failed to open Hourglass window: {e}"))?;
+    Ok(())
+}
+
 pub fn auto_sync_on_startup(app: AppHandle, engine: Arc<Mutex<BoardEngine>>) {
     let (should_try, login_url, profile_dir) = {
         let Ok(eng) = engine.lock() else { return };
@@ -291,21 +320,8 @@ pub fn auto_sync_on_startup(app: AppHandle, engine: Arc<Mutex<BoardEngine>>) {
             eng.append_sync_log("Checking saved Hourglass session on startup...");
         }
 
-        if app.get_webview_window("hourglass_sync").is_none() {
-            #[allow(unused_mut)]
-            let mut builder = WebviewWindowBuilder::new(&app, "hourglass_sync", WebviewUrl::External(parsed))
-                .title("Hourglass Sync")
-                .inner_size(1100.0, 760.0)
-                .visible(false);
-            #[cfg(target_os = "windows")]
-            {
-                builder = builder.data_directory(profile_dir);
-            }
-            #[cfg(not(target_os = "windows"))]
-            let _ = profile_dir;
-            if builder.build().is_err() {
-                return;
-            }
+        if ensure_sync_window(&app, &engine, parsed, "Hourglass Sync", false, profile_dir).is_err() {
+            return;
         }
 
         let mut started = false;
@@ -349,28 +365,8 @@ pub fn open_login_window(app: &AppHandle, engine: &Arc<Mutex<BoardEngine>>) -> R
         (url, dir)
     };
 
-    if let Some(existing) = app.get_webview_window("hourglass_sync") {
-        let _ = existing.show();
-        let _ = existing.set_focus();
-    } else {
-        let parsed: tauri::Url = login_url.parse().map_err(|e| format!("Invalid URL: {e}"))?;
-        #[allow(unused_mut)]
-        let mut builder = WebviewWindowBuilder::new(app, "hourglass_sync", WebviewUrl::External(parsed))
-            .title("Sign in to Hourglass")
-            .inner_size(1100.0, 780.0)
-            .visible(true);
-
-        #[cfg(target_os = "windows")]
-        {
-            builder = builder.data_directory(profile_dir);
-        }
-        #[cfg(not(target_os = "windows"))]
-        let _ = profile_dir;
-
-        builder
-            .build()
-            .map_err(|e| format!("Failed to open Hourglass window: {e}"))?;
-    }
+    let parsed: tauri::Url = login_url.parse().map_err(|e| format!("Invalid URL: {e}"))?;
+    ensure_sync_window(app, engine, parsed, "Sign in to Hourglass", true, profile_dir)?;
 
     let watch_app = app.clone();
     let watch_eng = engine.clone();
@@ -414,7 +410,6 @@ pub fn trigger_sync(
         *b = SyncSessionBuffer::default();
     }
 
-    #[allow(unused_variables)]
     let (urls, show_win, profile_dir, status_snapshot) = {
         let mut eng = engine.lock().map_err(|_| "lock poisoned".to_string())?;
         if eng.sync_running {
@@ -459,28 +454,7 @@ pub fn trigger_sync(
             }
 
             if let Ok(parsed) = url.parse::<tauri::Url>() {
-                if let Some(win) = app.get_webview_window("hourglass_sync") {
-                    let _ = win.navigate(parsed);
-                    if show_win {
-                        let _ = win.show();
-                    }
-                } else {
-                    #[allow(unused_mut)]
-                    let mut builder = WebviewWindowBuilder::new(
-                        &app,
-                        "hourglass_sync",
-                        WebviewUrl::External(parsed),
-                    )
-                    .title("Hourglass Sync")
-                    .inner_size(1100.0, 760.0)
-                    .visible(show_win);
-                    #[cfg(target_os = "windows")]
-                    {
-                        builder = builder.data_directory(profile_dir.clone());
-                    }
-                    let _ = builder.build();
-                }
-
+                let _ = ensure_sync_window(&app, &engine, parsed, "Hourglass Sync", show_win, profile_dir.clone());
                 tokio::time::sleep(Duration::from_secs(4)).await;
                 if let Some(win) = app.get_webview_window("hourglass_sync") {
                     let _ = win.eval(SCRAPE_JS);
@@ -489,7 +463,6 @@ pub fn trigger_sync(
             }
         }
 
-        // Finalize merged meetings, congregation info, and live parts
         finalize_sync(&engine);
 
         if let Some(win) = app.get_webview_window("hourglass_sync") {
@@ -506,8 +479,12 @@ pub fn trigger_sync(
 
 pub fn ingest_scraped_page(engine: &Arc<Mutex<BoardEngine>>, payload: &Value) -> Value {
     let page_type = payload["page_type"].as_str().unwrap_or("unknown");
+    if let Some(err) = payload["error"].as_str() {
+        if let Ok(eng) = engine.lock() {
+            eng.append_sync_log(&format!("Scrape warning ({page_type}): {err}"));
+        }
+    }
 
-    // Mark signed-in on any real Hourglass ingest
     if let Ok(eng) = engine.lock() {
         let mut cfg = eng.load_sync_raw();
         if let Some(obj) = cfg.as_object_mut() {
@@ -858,7 +835,6 @@ async fn download_infoboard_pdfs(engine: &Arc<Mutex<BoardEngine>>, items: Vec<Va
         }
     }
 
-    // Remove expired Hourglass PDFs
     if let Ok(mut eng) = engine.lock() {
         let mut removed = false;
         if let Ok(rd) = std::fs::read_dir(&eng.inbox_dir) {
@@ -881,6 +857,9 @@ async fn download_infoboard_pdfs(engine: &Arc<Mutex<BoardEngine>>, items: Vec<Va
 fn finalize_sync(engine: &Arc<Mutex<BoardEngine>>) {
     let Ok(buf) = sync_buf().lock() else { return };
     if buf.midweek.is_empty() && buf.weekend.is_empty() && buf.congregation.is_empty() {
+        if let Ok(eng) = engine.lock() {
+            eng.append_sync_log("Sync found 0 meetings (make sure you are signed in to Hourglass).");
+        }
         return;
     }
 
@@ -915,7 +894,6 @@ fn finalize_sync(engine: &Arc<Mutex<BoardEngine>>) {
         da.cmp(db)
     });
 
-    // Merge A/V, Attendants, and Cleaning into each meeting's assignments
     for m in &mut all_meetings {
         let d = m["date"].as_str().unwrap_or("").to_string();
         if let Some(assign) = m.get_mut("assignments").and_then(|v| v.as_object_mut()) {
@@ -933,7 +911,6 @@ fn finalize_sync(engine: &Arc<Mutex<BoardEngine>>) {
         }
     }
 
-    // Pick upcoming meeting's live parts
     let today_iso = Local::now().format("%Y-%m-%d").to_string();
     let upcoming_parts: Option<Vec<Value>> = all_meetings
         .iter()
@@ -941,7 +918,6 @@ fn finalize_sync(engine: &Arc<Mutex<BoardEngine>>) {
         .or_else(|| all_meetings.first())
         .and_then(|m| m.get("_live_parts").and_then(|p| p.as_array()).cloned());
 
-    // Strip internal _live_parts before saving schedule.json
     let clean_meetings: Vec<Value> = all_meetings
         .into_iter()
         .map(|mut m| {
