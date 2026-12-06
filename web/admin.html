@@ -951,6 +951,49 @@
       });
     }
 
+    const _pdfRenderInFlight = new Set();
+    async function ensurePdfRendered(filename) {
+      if (_pdfRenderInFlight.has(filename)) return;
+      _pdfRenderInFlight.add(filename);
+      try {
+        if (!window.pdfjsLib) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+          });
+          if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+              "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          }
+        }
+        if (!window.pdfjsLib) return;
+        const pdf = await window.pdfjsLib.getDocument(`/api/documents/raw/${encodeURIComponent(filename)}`).promise;
+        const maxPages = Math.min(pdf.numPages, 10);
+        const pages = [];
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        for (let p = 1; p <= maxPages; p++) {
+          const page = await pdf.getPage(p);
+          const vp = page.getViewport({ scale: 2.0 });
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+          pages.push(canvas.toDataURL("image/png"));
+        }
+        if (pages.length) {
+          await fetch("/api/documents/rendered", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename, pages }),
+          });
+          await loadAll();
+        }
+      } catch (_) {}
+    }
+
     function renderDocs(docs) {
       const wrap = $("doc-list-wrap");
       if (!docs.length) {
@@ -960,6 +1003,9 @@
       const list = document.createElement("div");
       list.className = "doc-list";
       docs.forEach((d) => {
+        if (d.filename.toLowerCase().endsWith(".pdf") && Number(d.pages || 0) === 0) {
+          ensurePdfRendered(d.filename);
+        }
         const row = document.createElement("div");
         row.className = "doc-row";
         const thumb = d.preview_url ? `<img src="${d.preview_url}" alt="" />` : "";
@@ -1374,8 +1420,48 @@
       if (res.ok) acHandleResult(await res.json());
     }
 
+    let acSpeechRec = null;
+
+    function acStartBrowserSpeech() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return false;
+      try {
+        const rec = new SR();
+        rec.continuous = true;
+        rec.interimResults = false;
+        rec.lang = "en-US";
+        rec.onresult = async (ev) => {
+          if (!acListening) return;
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            if (!res.isFinal) continue;
+            const text = (res[0] && res[0].transcript || "").trim();
+            if (!text) continue;
+            acChunks.push(text);
+            $("ac-transcript").textContent = acChunks.slice(-5).join(" ");
+            if (acArmed) {
+              if (acSawSilence) await acStartArmed("speaker began");
+              continue;
+            }
+            acAnalyze(acChunks.slice(-3).join(" "));
+          }
+        };
+        rec.onend = () => {
+          if (acListening && acSpeechRec === rec) {
+            try { rec.start(); } catch (_) {}
+          }
+        };
+        rec.start();
+        acSpeechRec = rec;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
     function acStopMic() {
       acListening = false;
+      if (acSpeechRec) { try { acSpeechRec.stop(); } catch (_) {} acSpeechRec = null; }
       if (acChunkTimer) clearTimeout(acChunkTimer);
       acChunkTimer = null;
       if (acRecorder && acRecorder.state !== "inactive") { try { acRecorder.stop(); } catch (_) {} }
@@ -1538,7 +1624,8 @@
           tickVu();
         } catch (_) {}
 
-        acLog(isAuto ? "Auto-started listening (5m before meeting)" : "Listening locally (Whisper tiny.en)");
+        const usingBrowserSpeech = acStartBrowserSpeech();
+        acLog(isAuto ? "Auto-started listening (5m before meeting)" : (usingBrowserSpeech ? "Listening (Browser Speech + Mic Level)" : "Listening locally"));
         acRecordChunk();
       } catch (err) {
         acStopMic();

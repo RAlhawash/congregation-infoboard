@@ -3,6 +3,8 @@ __pycache__/
 *.tmp
 .DS_Store
 .venv/
+node_modules/
+src-tauri/target/
 build/
 dist/
 *.spec

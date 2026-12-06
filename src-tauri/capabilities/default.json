@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default desktop capabilities for Congregation InfoBoard",
+  "windows": ["main", "hdmi_wall", "hourglass_sync"],
+  "permissions": [
+    "core:default"
+  ]
+}

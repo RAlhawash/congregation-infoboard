@@ -14,7 +14,7 @@ Download the latest release for your computer:
 
 After launching, the controller opens in your browser at `http://localhost:8085/`.
 
-Note: Because this is an unsigned open-source app, Windows SmartScreen may ask you to click "More info" then "Run anyway", and macOS may require right-clicking `InfoBoard.app` and selecting "Open" the first time.
+Note: Because this is an unsigned open-source app, Windows SmartScreen may ask you to click "More info" then "Run anyway". On macOS, if you see a warning that Apple could not verify the app, open **System Settings -> Privacy & Security**, scroll down, and click **Open Anyway**.
 
 ### Running from source
 

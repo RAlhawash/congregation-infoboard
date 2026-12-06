@@ -27,35 +27,25 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
-      - name: Install dependencies
+          node-version: '20'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri CLI
+        run: npm ci
+      - name: Build Windows Tauri Installer
+        run: npx tauri build --bundles nsis
+      - name: Stage Windows Installer
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
-      - name: Bundle InfoBoard with PyInstaller
-        run: |
-          pyinstaller --noconfirm --clean --onedir --windowed --name InfoBoard ^
-            --add-data "web;web" ^
-            --add-data "roku-app;roku-app" ^
-            --add-data "schedule.example.json;." ^
-            --add-data "live_parts.example.json;." ^
-            --collect-all playwright ^
-            --collect-all faster_whisper ^
-            --collect-all ctranslate2 ^
-            --collect-all pypdfium2 ^
-            launcher.py
-        shell: cmd
-      - name: Build Windows Setup Wizard (Inno Setup)
-        run: |
-          iscc installer\windows.iss
-        shell: cmd
+          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          $exe = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter "*.exe" | Select-Object -First 1
+          Copy-Item $exe.FullName -Destination dist/release/InfoBoard-Setup-Windows.exe
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: InfoBoard-Setup-Windows
-          path: dist/installer/InfoBoard-Setup-Windows.exe
+          path: dist/release/InfoBoard-Setup-Windows.exe
 
   build-macos:
     name: Build macOS Installer (.dmg)
@@ -63,40 +53,23 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
-      - name: Install dependencies
+          node-version: '20'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri CLI
+        run: npm ci
+      - name: Build macOS Tauri Installer
+        run: npx tauri build --bundles dmg
+      - name: Stage macOS Installer
         run: |
-          python3 -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
-      - name: Bundle InfoBoard.app with PyInstaller
-        run: |
-          pyinstaller --noconfirm --clean --onedir --windowed --name InfoBoard \
-            --osx-bundle-identifier com.congregation.infoboard \
-            --add-data "web:web" \
-            --add-data "roku-app:roku-app" \
-            --add-data "schedule.example.json:." \
-            --add-data "live_parts.example.json:." \
-            --collect-all playwright \
-            --collect-all faster_whisper \
-            --collect-all ctranslate2 \
-            --collect-all pypdfium2 \
-            launcher.py
-      - name: Package InfoBoard-macOS.dmg
-        run: |
-          mkdir -p dist/dmg-root
-          cp -R dist/InfoBoard.app dist/dmg-root/
-          ln -s /Applications dist/dmg-root/Applications
-          hdiutil create -volname "Congregation InfoBoard" \
-            -srcfolder dist/dmg-root \
-            -ov -format UDZO \
-            dist/InfoBoard-macOS.dmg
+          mkdir -p dist/release
+          cp src-tauri/target/release/bundle/dmg/*.dmg dist/release/InfoBoard-macOS.dmg
       - name: Upload macOS Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: InfoBoard-macOS
-          path: dist/InfoBoard-macOS.dmg
+          path: dist/release/InfoBoard-macOS.dmg
 
   release:
     name: Publish GitHub Release

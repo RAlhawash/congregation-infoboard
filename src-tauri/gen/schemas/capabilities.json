@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default desktop capabilities for Congregation InfoBoard","local":true,"windows":["main","hdmi_wall","hourglass_sync"],"permissions":["core:default"]}}
