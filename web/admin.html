@@ -719,6 +719,17 @@
             </div>
           </div>
         </div>
+
+        <div class="box">
+          <div class="box-head">
+            <h2 class="box-title">App Updates</h2>
+            <span style="font-size:11.5px;color:var(--muted);font-family:ui-monospace,monospace;" id="app-version-tag">v—</span>
+          </div>
+          <div class="box-body" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <span style="font-size:12.5px;color:var(--muted);" id="update-status-text">Checks GitHub Releases automatically every 10 minutes.</span>
+            <button type="button" class="btn btn-xs" id="check-update-btn">Check for updates</button>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -1897,19 +1908,39 @@
     });
 
     let availableUpdate = null;
-    async function checkForUpdate() {
+    let promptedVersion = "";
+    async function checkForUpdate(manual = false) {
       try {
+        if (manual) $("update-status-text").textContent = "Checking GitHub Releases...";
         const res = await fetch("/api/update/check", { cache: "no-store" });
         if (!res.ok) return;
         const info = await res.json();
+        if (info.current) $("app-version-tag").textContent = `v${info.current}`;
+        if (info.error) {
+          $("update-status-text").textContent = `Update check error: ${info.error}`;
+          if (manual) toast(`Update check failed: ${info.error}`);
+          return;
+        }
         if (info.update_available && info.latest) {
           availableUpdate = info;
           const btn = $("update-btn");
           btn.textContent = `Update v${info.latest}`;
           btn.style.display = "inline-flex";
+          $("update-status-text").textContent = `New version v${info.latest} available (installed: v${info.current}).`;
+          if (manual || promptedVersion !== info.latest) {
+            promptedVersion = info.latest;
+            toast(`Update v${info.latest} available — click Update in top bar`);
+          }
+        } else {
+          $("update-status-text").textContent = `Up to date (v${info.current || "—"}).`;
+          if (manual) toast("You are on the latest version");
         }
-      } catch (_) {}
+      } catch (err) {
+        if (manual) toast("Could not check for updates");
+      }
     }
+
+    $("check-update-btn").addEventListener("click", () => checkForUpdate(true));
 
     $("update-btn").addEventListener("click", async () => {
       if (!availableUpdate) return;
@@ -1947,7 +1978,8 @@
     loadShareStatus();
     loadHdmiStatus();
     loadAudioDevices();
-    checkForUpdate();
+    checkForUpdate(false);
+    setInterval(() => checkForUpdate(false), 10 * 60 * 1000);
     let lastKnownBoardVersion = null;
     let wasSyncRunning = false;
     setInterval(async () => {

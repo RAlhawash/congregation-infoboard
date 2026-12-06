@@ -675,14 +675,17 @@ async fn get_update_check() -> Json<Value> {
         .send()
         .await;
 
-    let Ok(r) = resp else {
-        return Json(json!({"current": current, "update_available": false}));
+    let r = match resp {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            return Json(json!({"current": current, "update_available": false, "error": format!("HTTP {}", r.status())}));
+        }
+        Err(e) => {
+            return Json(json!({"current": current, "update_available": false, "error": e.to_string()}));
+        }
     };
-    if !r.status().is_success() {
-        return Json(json!({"current": current, "update_available": false}));
-    }
     let Ok(v) = r.json::<Value>().await else {
-        return Json(json!({"current": current, "update_available": false}));
+        return Json(json!({"current": current, "update_available": false, "error": "Invalid JSON"}));
     };
 
     let tag = v["tag_name"].as_str().unwrap_or("");
