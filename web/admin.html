@@ -1425,11 +1425,84 @@
     }
 
     let acSpeechRec = null;
+    let acUseWasmWhisper = false;
+    let acWhisperPipe = null;
+    let acWhisperLoading = false;
+    let acWhisperBusy = false;
+
+    async function acEnsureBrowserWhisper() {
+      if (acWhisperPipe || acWhisperLoading) return acWhisperPipe;
+      acWhisperLoading = true;
+      acLog("Switching to offline in-browser Whisper (first run downloads ~40 MB model once)...");
+      $("ac-transcript").textContent = "Loading offline speech model (first time only)...";
+      try {
+        const mod = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3");
+        acWhisperPipe = await mod.pipeline(
+          "automatic-speech-recognition",
+          "Xenova/whisper-tiny.en",
+          { dtype: "q8" }
+        );
+        acLog("Offline Whisper ready — listening locally");
+        if (acListening && !acChunks.length) {
+          $("ac-transcript").textContent = "Offline Whisper ready — listening...";
+        }
+      } catch (err) {
+        acLog(`Offline Whisper load failed: ${err.message || err}`);
+      } finally {
+        acWhisperLoading = false;
+      }
+      return acWhisperPipe;
+    }
+
+    async function acDecodeBlobTo16k(blob) {
+      const arr = await blob.arrayBuffer();
+      const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        const decoded = await tmpCtx.decodeAudioData(arr.slice(0));
+        const length = Math.ceil(decoded.duration * 16000);
+        if (length < 1600) return null;
+        const off = new OfflineAudioContext(1, length, 16000);
+        const src = off.createBufferSource();
+        src.buffer = decoded;
+        src.connect(off.destination);
+        src.start(0);
+        const rendered = await off.startRendering();
+        return rendered.getChannelData(0);
+      } finally {
+        try { tmpCtx.close(); } catch (_) {}
+      }
+    }
+
+    async function acTranscribeLocalWasm(blob) {
+      if (acWhisperBusy) return "";
+      const pipe = acWhisperPipe || await acEnsureBrowserWhisper();
+      if (!pipe) return "";
+      acWhisperBusy = true;
+      try {
+        const pcm = await acDecodeBlobTo16k(blob);
+        if (!pcm) return "";
+        // Skip silent chunks to save CPU and avoid hallucinations
+        let sum = 0;
+        for (let i = 0; i < pcm.length; i += 16) sum += pcm[i] * pcm[i];
+        if (Math.sqrt(sum / (pcm.length / 16)) < 0.008) return "";
+        const out = await pipe(pcm);
+        const raw = (out && out.text ? out.text : "").trim();
+        if (!raw || /^\s*(\[.*?\]|\(.*?\)|thanks for watching\.?|thank you\.?|\.+)\s*$/i.test(raw)) {
+          return "";
+        }
+        return raw;
+      } catch (_) {
+        return "";
+      } finally {
+        acWhisperBusy = false;
+      }
+    }
 
     function acStartBrowserSpeech() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        acLog("Browser SpeechRecognition API unavailable — using /api/transcribe");
+        acUseWasmWhisper = true;
+        acEnsureBrowserWhisper();
         return false;
       }
       try {
@@ -1462,12 +1535,22 @@
           }
         };
         rec.onerror = (ev) => {
-          if (ev && ev.error && ev.error !== "no-speech" && ev.error !== "aborted") {
-            acLog(`Speech recognition: ${ev.error}`);
+          const err = ev && ev.error ? ev.error : "";
+          if (!err || err === "no-speech" || err === "aborted") return;
+          if (err === "network" || err === "service-not-allowed") {
+            // Windows WebView2 blocks cloud SpeechRecognition — switch cleanly to offline Whisper
+            if (acSpeechRec === rec) acSpeechRec = null;
+            try { rec.stop(); } catch (_) {}
+            if (!acUseWasmWhisper) {
+              acUseWasmWhisper = true;
+              acEnsureBrowserWhisper();
+            }
+            return;
           }
+          acLog(`Speech recognition: ${err}`);
         };
         rec.onend = () => {
-          if (acListening && acSpeechRec === rec) {
+          if (acListening && acSpeechRec === rec && !acUseWasmWhisper) {
             try { rec.start(); } catch (_) {}
           }
         };
@@ -1475,7 +1558,8 @@
         acSpeechRec = rec;
         return true;
       } catch (err) {
-        acLog(`Speech recognition init error: ${err.message || err}`);
+        acUseWasmWhisper = true;
+        acEnsureBrowserWhisper();
         return false;
       }
     }
@@ -1512,11 +1596,17 @@
         const blob = new Blob(parts, { type: mime || "audio/webm" });
         if (blob.size < 1500) return;
         try {
+          let text = "";
           const r = await fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": blob.type || "audio/webm" }, body: blob });
-          if (!r.ok) return;
-          const d = await r.json();
-          if (d.text) {
-            acChunks.push(d.text);
+          if (r.ok) {
+            const d = await r.json();
+            text = (d.text || "").trim();
+          }
+          if (!text && acUseWasmWhisper) {
+            text = await acTranscribeLocalWasm(blob);
+          }
+          if (text) {
+            acChunks.push(text);
             $("ac-transcript").textContent = acChunks.slice(-5).join(" ");
             // Only auto-start on speech recorded AFTER the walk-up silence was confirmed
             if (acArmed) {
