@@ -1,0 +1,123 @@
+name: Build & Release Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Run Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+  build-windows:
+    name: Build Windows Installer (.exe)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Bundle InfoBoard with PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed --name InfoBoard ^
+            --add-data "web;web" ^
+            --add-data "roku-app;roku-app" ^
+            --add-data "schedule.example.json;." ^
+            --add-data "live_parts.example.json;." ^
+            --collect-all playwright ^
+            --collect-all faster_whisper ^
+            --collect-all ctranslate2 ^
+            --collect-all pypdfium2 ^
+            launcher.py
+        shell: cmd
+      - name: Build Windows Setup Wizard (Inno Setup)
+        run: |
+          iscc installer\windows.iss
+        shell: cmd
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: InfoBoard-Setup-Windows
+          path: dist/installer/InfoBoard-Setup-Windows.exe
+
+  build-macos:
+    name: Build macOS Installer (.dmg)
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Bundle InfoBoard.app with PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed --name InfoBoard \
+            --osx-bundle-identifier com.congregation.infoboard \
+            --add-data "web:web" \
+            --add-data "roku-app:roku-app" \
+            --add-data "schedule.example.json:." \
+            --add-data "live_parts.example.json:." \
+            --collect-all playwright \
+            --collect-all faster_whisper \
+            --collect-all ctranslate2 \
+            --collect-all pypdfium2 \
+            launcher.py
+      - name: Package InfoBoard-macOS.dmg
+        run: |
+          mkdir -p dist/dmg-root
+          cp -R dist/InfoBoard.app dist/dmg-root/
+          ln -s /Applications dist/dmg-root/Applications
+          hdiutil create -volname "Congregation InfoBoard" \
+            -srcfolder dist/dmg-root \
+            -ov -format UDZO \
+            dist/InfoBoard-macOS.dmg
+      - name: Upload macOS Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: InfoBoard-macOS
+          path: dist/InfoBoard-macOS.dmg
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Installer
+        uses: actions/download-artifact@v4
+        with:
+          name: InfoBoard-Setup-Windows
+          path: release-assets
+      - name: Download macOS Installer
+        uses: actions/download-artifact@v4
+        with:
+          name: InfoBoard-macOS
+          path: release-assets
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/InfoBoard-Setup-Windows.exe
+            release-assets/InfoBoard-macOS.dmg

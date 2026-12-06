@@ -18,7 +18,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-BASE_DIR = Path(__file__).resolve().parent
+import paths
+
+BASE_DIR = paths.DATA_DIR
 WHISPER_MODEL = BASE_DIR / "models" / "ggml-tiny.en.bin"
 _FASTER_WHISPER_LOCK = threading.Lock()
 _FASTER_WHISPER_MODEL: Any = None

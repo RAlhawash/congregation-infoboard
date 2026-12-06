@@ -4,14 +4,23 @@ A clean, local-first Information Board, Confidence Monitor, and Hourglass Sync s
 
 ---
 
-## 2-Step Setup (Windows & macOS)
+## Download & Install (No Tech Setup Required)
 
-1. **Download** this folder (or `git clone`) and make sure [Python 3](https://www.python.org/downloads/) is installed.
-2. **Double-click one file:**
-   - **Windows:** `Start InfoBoard.bat`
-   - **macOS:** `Start InfoBoard.command`
+Download the latest installer from **[GitHub Releases](https://github.com/RAlhawash/congregation-infoboard/releases/latest)**:
 
-On the first run it installs its own local `.venv` automatically and opens the Controller at **`http://localhost:8085/`**.
+- **Windows:** Download **`InfoBoard-Setup-Windows.exe`**, run the setup wizard, and open **Congregation InfoBoard** from your Desktop or Start Menu.
+- **macOS:** Download **`InfoBoard-macOS.dmg`**, drag **InfoBoard** into **Applications**, and double-click to launch.
+
+No Python, terminal, or command line is required. Everything opens automatically in your browser at **`http://localhost:8085/`**.
+
+> **Note on first launch (unsigned open-source app):**
+> - On Windows SmartScreen, click **More info → Run anyway**.
+> - On macOS, right-click **InfoBoard.app → Open** the first time.
+
+### Running from Source (Developers)
+
+1. Make sure [Python 3](https://www.python.org/downloads/) is installed.
+2. Double-click **`Start InfoBoard.bat`** (Windows) or **`Start InfoBoard.command`** (macOS). It creates a local `.venv` automatically and opens `http://localhost:8085/`.
 
 ---
 

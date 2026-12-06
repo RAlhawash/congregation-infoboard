@@ -34,7 +34,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-BASE_DIR = Path(__file__).resolve().parent
+import paths
+
+BASE_DIR = paths.DATA_DIR
 CONFIG_PATH = BASE_DIR / "sync_config.json"
 PROFILE_DIR = BASE_DIR / "browser_profile"
 INBOX_DIR = BASE_DIR / "inbox"
@@ -1094,6 +1096,27 @@ def run_sync(headed_override: bool | None = None, infoboard_url: str = "http://1
     log("Sync complete.")
 
 
+def run_from_args(daemon: bool = False, headed: bool = False, infoboard: str = "http://127.0.0.1:8085") -> None:
+    headed_override = True if headed else None
+    if daemon:
+        log("Starting sync_cli daemon loop...")
+        while True:
+            interval_min = 360
+            try:
+                cfg = load_config()
+                interval_min = max(5, int(cfg.get("interval_min", 360)))
+                run_sync(headed_override=headed_override, infoboard_url=infoboard.rstrip("/"))
+            except Exception as exc:
+                log(f"Sync error: {exc}")
+            time.sleep(interval_min * 60)
+    else:
+        try:
+            run_sync(headed_override=headed_override, infoboard_url=infoboard.rstrip("/"))
+        except Exception as exc:
+            log(f"Sync error: {exc}")
+            sys.exit(1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Background browser sync CLI for InfoBoard.")
     parser.add_argument("--run-once", action="store_true")
@@ -1101,25 +1124,7 @@ def main() -> None:
     parser.add_argument("--headed", action="store_true")
     parser.add_argument("--infoboard", default="http://127.0.0.1:8085")
     args = parser.parse_args()
-
-    headed_override = True if args.headed else None
-    if args.daemon:
-        log("Starting sync_cli daemon loop...")
-        while True:
-            interval_min = 360
-            try:
-                cfg = load_config()
-                interval_min = max(5, int(cfg.get("interval_min", 360)))
-                run_sync(headed_override=headed_override, infoboard_url=args.infoboard.rstrip("/"))
-            except Exception as exc:
-                log(f"Sync error: {exc}")
-            time.sleep(interval_min * 60)
-    else:
-        try:
-            run_sync(headed_override=headed_override, infoboard_url=args.infoboard.rstrip("/"))
-        except Exception as exc:
-            log(f"Sync error: {exc}")
-            sys.exit(1)
+    run_from_args(daemon=args.daemon, headed=args.headed, infoboard=args.infoboard)
 
 
 if __name__ == "__main__":

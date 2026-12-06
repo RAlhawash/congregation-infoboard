@@ -32,14 +32,16 @@ from pathlib import Path
 from typing import Any
 
 import autocue
+import paths
 
-BASE_DIR = Path(__file__).resolve().parent
-WEB_DIR = BASE_DIR / "web"
+RESOURCE_DIR = paths.RESOURCE_DIR
+BASE_DIR = paths.DATA_DIR
+WEB_DIR = RESOURCE_DIR / "web"
 DATA_FILE = BASE_DIR / "board.json"
 SCHEDULE_FILE = BASE_DIR / "schedule.json"
-SCHEDULE_EXAMPLE_FILE = BASE_DIR / "schedule.example.json"
+SCHEDULE_EXAMPLE_FILE = RESOURCE_DIR / "schedule.example.json"
 LIVE_PARTS_FILE = BASE_DIR / "live_parts.json"
-LIVE_PARTS_EXAMPLE_FILE = BASE_DIR / "live_parts.example.json"
+LIVE_PARTS_EXAMPLE_FILE = RESOURCE_DIR / "live_parts.example.json"
 SYNC_CONFIG_FILE = BASE_DIR / "sync_config.json"
 SYNC_LOG_FILE = BASE_DIR / "sync.log"
 INBOX_DIR = BASE_DIR / "inbox"
@@ -436,7 +438,17 @@ class BoardEngine:
             if sys.platform == "win32"
             else BASE_DIR / ".venv" / "bin" / "playwright"
         )
-        pw_ready = pw_bin.exists() or bool(shutil.which("playwright"))
+        pw_ready = paths.is_frozen() or pw_bin.exists() or bool(shutil.which("playwright"))
+        cli_cmd = (
+            f'"{sys.executable}" --sync-once'
+            if paths.is_frozen()
+            else f"{py_bin} {RESOURCE_DIR / 'sync_cli.py'} --run-once"
+        )
+        daemon_cmd = (
+            f'"{sys.executable}" --sync-daemon'
+            if paths.is_frozen()
+            else f"{py_bin} {RESOURCE_DIR / 'sync_cli.py'} --daemon"
+        )
         return {
             "preset": raw.get("preset", "hourglass"),
             "browser": raw.get("browser", "auto"),
@@ -451,8 +463,8 @@ class BoardEngine:
             "use_default_chrome_profile": bool(raw.get("use_default_chrome_profile", True)),
             "running": running,
             "playwright_ready": pw_ready,
-            "cli_command": f"{py_bin} {BASE_DIR / 'sync_cli.py'} --run-once",
-            "daemon_command": f"{py_bin} {BASE_DIR / 'sync_cli.py'} --daemon",
+            "cli_command": cli_cmd,
+            "daemon_command": daemon_cmd,
             "logs": logs,
         }
 
@@ -487,6 +499,11 @@ class BoardEngine:
                 pass
         return self.get_sync_status()
 
+    def _sync_cmd_prefix(self) -> list[str]:
+        if paths.is_frozen():
+            return [sys.executable]
+        return [self._sync_python(), str(RESOURCE_DIR / "sync_cli.py")]
+
     def trigger_sync(self, port: int, headed: bool | None = None) -> dict[str, Any]:
         with self._lock:
             if self._sync_proc is not None and self._sync_proc.poll() is None:
@@ -500,10 +517,9 @@ class BoardEngine:
                     self._login_proc.kill()
                 self._login_proc = None
                 time.sleep(0.6)
-            cmd = [
-                self._sync_python(),
-                str(BASE_DIR / "sync_cli.py"),
-                "--run-once",
+            flag = "--sync-once" if paths.is_frozen() else "--run-once"
+            cmd = self._sync_cmd_prefix() + [
+                flag,
                 "--infoboard",
                 f"http://127.0.0.1:{port}",
             ]
@@ -546,13 +562,16 @@ class BoardEngine:
         return {"opened": True, "browser": chosen_name, "profile": str(prof_dir)}
 
     def _load_live_parts(self) -> list[dict[str, Any]]:
-        if LIVE_PARTS_FILE.exists():
-            try:
-                loaded = json.loads(LIVE_PARTS_FILE.read_text(encoding="utf-8"))
-                if isinstance(loaded, list) and loaded:
-                    return loaded
-            except (OSError, json.JSONDecodeError):
-                pass
+        for candidate in (LIVE_PARTS_FILE, LIVE_PARTS_EXAMPLE_FILE):
+            if candidate.exists():
+                try:
+                    loaded = json.loads(candidate.read_text(encoding="utf-8"))
+                    if isinstance(loaded, list) and loaded:
+                        if candidate != LIVE_PARTS_FILE:
+                            self._atomic_write(LIVE_PARTS_FILE, loaded)
+                        return loaded
+                except (OSError, json.JSONDecodeError):
+                    pass
         data = json.loads(json.dumps(DEFAULT_LIVE_PARTS))
         self._atomic_write(LIVE_PARTS_FILE, data)
         return data
@@ -776,13 +795,16 @@ class BoardEngine:
         return data
 
     def _load_schedule(self) -> dict[str, Any]:
-        if SCHEDULE_FILE.exists():
-            try:
-                loaded = json.loads(SCHEDULE_FILE.read_text(encoding="utf-8"))
-                if isinstance(loaded, dict) and isinstance(loaded.get("meetings"), list):
-                    return loaded
-            except (OSError, json.JSONDecodeError):
-                pass
+        for candidate in (SCHEDULE_FILE, SCHEDULE_EXAMPLE_FILE):
+            if candidate.exists():
+                try:
+                    loaded = json.loads(candidate.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict) and isinstance(loaded.get("meetings"), list):
+                        if candidate != SCHEDULE_FILE:
+                            self._atomic_write(SCHEDULE_FILE, loaded)
+                        return loaded
+                except (OSError, json.JSONDecodeError):
+                    pass
         return {"meetings": []}
 
     @staticmethod
@@ -1567,18 +1589,13 @@ def start_inbox_watcher(engine: BoardEngine, stop_event: threading.Event) -> thr
     return t
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the local Congregation InfoBoard server.")
-    parser.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0)")
-    parser.add_argument("--port", type=int, default=8085, help="Port (default: 8085)")
-    args = parser.parse_args()
-
+def run_server(host: str = "0.0.0.0", port: int = 8085) -> None:
     lan_ip = get_lan_ip()
     engine = BoardEngine(server_ip=lan_ip)
     stop_event = threading.Event()
     start_inbox_watcher(engine, stop_event)
 
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(engine, lan_ip, args.port))
+    server = ThreadingHTTPServer((host, port), make_handler(engine, lan_ip, port))
     caps = autocue.get_capabilities()
 
     def _handle_sigterm(_signum: int, _frame: Any) -> None:
@@ -1591,9 +1608,9 @@ def main() -> None:
             pass
 
     print("\n=== InfoBoard Server ===")
-    print(f"  Controller (Mac/Mic): http://localhost:{args.port}/")
-    print(f"  Controller (Phone):   http://{lan_ip}:{args.port}/")
-    print(f"  Wall Preview:         http://{lan_ip}:{args.port}/wall")
+    print(f"  Controller (Mac/Mic): http://localhost:{port}/")
+    print(f"  Controller (Phone):   http://{lan_ip}:{port}/")
+    print(f"  Wall Preview:         http://{lan_ip}:{port}/wall")
     print(f"  Drop-Zone:            {INBOX_DIR}")
     print(f"  Local Whisper:        {'ready' if caps['local_whisper'] else 'not installed'}")
     print("  Press Ctrl+C to stop.\n")
@@ -1607,6 +1624,14 @@ def main() -> None:
         engine.stop_share_tunnel()
         engine.stop_hdmi_display()
         server.server_close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the local Congregation InfoBoard server.")
+    parser.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=8085, help="Port (default: 8085)")
+    args = parser.parse_args()
+    run_server(host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
