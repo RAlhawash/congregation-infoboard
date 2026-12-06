@@ -3,229 +3,207 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Congregation InfoBoard — Kingdom Hall Information Board &amp; Confidence Monitor</title>
-  <meta name="description" content="Free, local-first Kingdom Hall Information Board, Confidence Monitor, and Hourglass Sync for Jehovah's Witnesses. Native Windows and macOS installers for HDMI 2nd screens and Roku TVs." />
-  <meta name="keywords" content="Jehovah's Witnesses, Kingdom Hall, Information Board, Confidence Monitor, Hourglass, Congregation, A/V Booth, Roku TV, HDMI, Meeting Timer, Midweek Meeting, Weekend Meeting" />
-  <meta property="og:title" content="Congregation InfoBoard — Kingdom Hall Information Board &amp; Confidence Monitor" />
-  <meta property="og:description" content="Free, local-first digital Information Board, Confidence Monitor, and native Hourglass Sync for Kingdom Halls. Runs on Windows and macOS with HDMI 2nd Screen or Roku TV." />
+  <title>Congregation InfoBoard for Kingdom Halls</title>
+  <meta name="description" content="Free desktop app for Kingdom Hall lobby TVs and stage confidence monitors. Connects to Hourglass and outputs to a second HDMI monitor or Roku TV on Windows and macOS." />
+  <meta name="keywords" content="Jehovah's Witnesses, Kingdom Hall, Information Board, Confidence Monitor, Hourglass, Congregation, A/V Booth, Roku TV, HDMI, Meeting Timer" />
+  <meta property="og:title" content="Congregation InfoBoard for Kingdom Halls" />
+  <meta property="og:description" content="Free desktop app for Kingdom Hall lobby TVs and stage confidence monitors. Connects to Hourglass and outputs to a second HDMI monitor or Roku TV." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://ralhawash.github.io/congregation-infoboard/" />
   <style>
     :root {
-      --bg: #080808;
-      --surface: #111111;
-      --surface-2: #161616;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.18);
-      --text: #EDEDED;
-      --muted: #8E8E93;
-      --subtle: #636366;
+      --paper: #F7F6F2;
+      --paper-2: #EFECE5;
+      --ink: #161614;
+      --ink-muted: #55534D;
+      --ink-faint: #7E7B73;
+      --rule: #DCD8CE;
+      --rule-strong: #BDB8AC;
+      --tv-bg: #0A0A0A;
+      --tv-text: #EDEDED;
+      --tv-muted: #939398;
+      --tv-subtle: #68686D;
       --speaker: #D6B88A;
       --speaker-dim: #B59D78;
-      --amber: #F59E0B;
-      --red: #EF4444;
-      --green: #22C55E;
-      --radius: 12px;
-      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --amber: #E89B14;
+      --red: #E5484D;
+      --green: #30A46C;
+      --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font);
-      line-height: 1.55;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
 
-    a { color: inherit; text-decoration: none; }
+    a { color: inherit; }
 
-    .container {
-      max-width: 1120px;
+    .wrap {
+      max-width: 1040px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* Top Nav */
+    /* Simple Top Bar */
     header {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(8, 8, 8, 0.82);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--rule);
+      padding: 18px 0;
     }
-    .nav-inner {
-      height: 60px;
+    .top-bar {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 16px;
+      gap: 20px;
+      flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 600;
-      font-size: 14px;
+    .site-name {
+      font-weight: 700;
+      font-size: 15px;
       letter-spacing: -0.01em;
+      text-decoration: none;
     }
-    .brand-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--text);
-    }
-    .nav-links {
+    .top-nav {
       display: flex;
-      align-items: center;
-      gap: 24px;
-      font-size: 13px;
-      color: var(--muted);
+      gap: 22px;
+      font-size: 14px;
+      color: var(--ink-muted);
     }
-    .nav-links a:hover { color: var(--text); }
-    .nav-cta {
-      padding: 7px 14px;
-      border-radius: 8px;
-      background: var(--text);
-      color: #080808;
-      font-weight: 600;
-      font-size: 13px;
-      transition: opacity 0.15s;
-    }
-    .nav-cta:hover { opacity: 0.88; }
+    .top-nav a { text-decoration: none; }
+    .top-nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
-    /* Hero */
-    .hero {
-      padding: 72px 0 40px;
-      text-align: center;
-    }
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 12px;
-      color: var(--muted);
-      letter-spacing: 0.02em;
-      margin-bottom: 22px;
-    }
-    .eyebrow span {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--green);
+    /* Left-aligned Editorial Intro */
+    .intro {
+      padding: 56px 0 36px;
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 36px;
+      align-items: end;
     }
     h1 {
-      font-size: clamp(34px, 5vw, 56px);
-      font-weight: 650;
-      letter-spacing: -0.035em;
-      line-height: 1.08;
-      max-width: 820px;
-      margin: 0 auto 18px;
+      font-family: var(--serif);
+      font-size: clamp(32px, 4.4vw, 48px);
+      font-weight: 400;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
     }
-    .hero-sub {
-      font-size: clamp(15px, 1.8vw, 18px);
-      color: var(--muted);
-      max-width: 660px;
-      margin: 0 auto 30px;
-    }
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      height: 44px;
-      padding: 0 20px;
-      border-radius: 9px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      transition: background 0.15s, border-color 0.15s, transform 0.1s;
-    }
-    .btn:hover { background: var(--surface-2); border-color: rgba(255,255,255,0.3); }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary {
-      background: var(--text);
-      color: #080808;
-      border-color: var(--text);
-    }
-    .btn-primary:hover { background: #FFFFFF; border-color: #FFFFFF; }
-    .cta-note {
-      font-size: 12px;
-      color: var(--subtle);
+    .lead {
+      font-size: 17px;
+      color: var(--ink-muted);
+      max-width: 560px;
     }
 
-    /* Interactive Showcase Stage */
-    .stage-wrap {
-      margin: 40px auto 0;
-      max-width: 980px;
+    .download-box {
+      border: 1px solid var(--rule-strong);
+      background: #FFFFFF;
+      padding: 18px;
+      border-radius: 4px;
     }
-    .stage-bar {
+    .download-box-title {
+      font-size: 12px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-faint);
+      margin-bottom: 12px;
+    }
+    .dl-links {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dl-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 3px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: #FFFFFF;
+    }
+    .dl-btn:hover { background: #2D2D2A; }
+    .dl-btn.secondary {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--rule-strong);
+    }
+    .dl-btn.secondary:hover { background: var(--paper-2); }
+    .dl-ext {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 400;
+      opacity: 0.78;
+    }
+    .dl-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-faint);
+      line-height: 1.45;
+    }
+
+    /* Interactive Screen Demo */
+    .demo-section {
+      padding: 8px 0 56px;
+    }
+    .demo-head {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 12px;
       margin-bottom: 12px;
     }
-    .segmented {
+    .tabs {
       display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 3px;
-      gap: 2px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 3px;
+      overflow: hidden;
+      background: #FFFFFF;
     }
-    .seg-btn {
-      background: transparent;
+    .tab-btn {
       border: none;
-      color: var(--muted);
-      font-family: var(--font);
+      border-right: 1px solid var(--rule);
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--sans);
       font-size: 13px;
       font-weight: 500;
-      padding: 7px 14px;
-      border-radius: 7px;
+      padding: 8px 14px;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
     }
-    .seg-btn.active {
-      background: var(--text);
-      color: #080808;
-      font-weight: 600;
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn.active {
+      background: var(--ink);
+      color: #FFFFFF;
     }
-    .stage-label {
-      font-size: 12px;
-      color: var(--subtle);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+    .demo-caption {
+      font-size: 13px;
+      color: var(--ink-faint);
     }
 
-    /* 16:9 Simulated Display */
-    .tv-bezel {
+    /* Matte 16:9 Monitor Frame */
+    .tv-frame {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      background: #0A0A0A;
-      border: 1px solid var(--border-strong);
-      border-radius: 16px;
+      background: var(--tv-bg);
+      color: var(--tv-text);
+      border: 6px solid #1C1C1A;
+      border-radius: 6px;
       overflow: hidden;
-      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.75);
-      text-align: left;
+      box-shadow: 0 18px 42px rgba(22, 22, 20, 0.16);
     }
     .tv-screen {
       position: absolute;
@@ -235,25 +213,24 @@
       flex-direction: column;
       justify-content: space-between;
     }
-    .tv-hidden { display: none !important; }
+    .hidden { display: none !important; }
 
-    /* Before / After Board Preview */
     .tv-top {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
       padding-bottom: 12px;
       gap: 16px;
     }
     .tv-cong {
       font-size: clamp(16px, 2.2vw, 24px);
       font-weight: 600;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.015em;
     }
     .tv-clock {
       font-size: clamp(14px, 1.8vw, 20px);
-      color: var(--muted);
+      color: var(--tv-muted);
       font-variant-numeric: tabular-nums;
     }
     .tv-grid {
@@ -264,11 +241,11 @@
       padding: clamp(14px, 2.2vw, 26px) 0;
       align-content: center;
     }
-    .tv-kicker {
+    .tv-label {
       font-size: clamp(10px, 1vw, 12px);
       text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: var(--subtle);
+      letter-spacing: 0.1em;
+      color: var(--tv-subtle);
       margin-bottom: 8px;
     }
     .tv-heading {
@@ -280,17 +257,15 @@
     }
     .tv-meta {
       font-size: clamp(12px, 1.3vw, 15px);
-      color: var(--muted);
+      color: var(--tv-muted);
       margin-bottom: 16px;
     }
-    .tv-pill {
+    .tv-tag {
       display: inline-block;
-      padding: 5px 11px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      background: rgba(255,255,255,0.04);
+      padding: 4px 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 3px;
       font-size: clamp(11px, 1.1vw, 13px);
-      color: var(--text);
       font-variant-numeric: tabular-nums;
     }
     .tv-list {
@@ -304,21 +279,21 @@
       align-items: baseline;
       gap: 12px;
       padding-bottom: clamp(5px, 0.7vw, 9px);
-      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
       font-size: clamp(11px, 1.25vw, 15px);
     }
-    .tv-row-role { color: var(--muted); }
-    .tv-row-name { color: var(--speaker); font-weight: 500; text-align: right; }
-    .tv-footer {
+    .tv-role { color: var(--tv-muted); }
+    .tv-name { color: var(--speaker); font-weight: 500; text-align: right; }
+    .tv-foot {
       display: flex;
       justify-content: space-between;
       font-size: clamp(10px, 1vw, 12px);
-      color: var(--subtle);
-      border-top: 1px solid var(--border);
+      color: var(--tv-subtle);
+      border-top: 1px solid rgba(255,255,255,0.09);
       padding-top: 10px;
     }
 
-    /* During — Confidence Monitor */
+    /* Confidence Monitor */
     .cm-top {
       display: flex;
       justify-content: space-between;
@@ -327,20 +302,20 @@
     .cm-time {
       font-size: clamp(20px, 3vw, 36px);
       font-weight: 500;
-      color: var(--muted);
+      color: var(--tv-muted);
       font-variant-numeric: tabular-nums;
     }
-    .cm-status {
-      font-size: clamp(10px, 1.1vw, 13px);
+    .cm-state {
+      font-size: clamp(10px, 1.1vw, 12px);
+      font-family: var(--mono);
       text-transform: uppercase;
-      letter-spacing: 0.14em;
-      color: var(--subtle);
-      border: 1px solid var(--border);
-      padding: 4px 10px;
-      border-radius: 999px;
+      letter-spacing: 0.1em;
+      padding: 4px 9px;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 3px;
     }
-    .cm-status.live { color: var(--green); border-color: rgba(34,197,94,0.35); }
-    .cm-status.paused { color: var(--amber); border-color: rgba(245,158,11,0.35); }
+    .cm-state.live { color: var(--green); border-color: rgba(48,164,108,0.4); }
+    .cm-state.paused { color: var(--amber); border-color: rgba(232,155,20,0.4); }
     .cm-center {
       text-align: center;
       margin: auto 0;
@@ -351,54 +326,50 @@
       letter-spacing: -0.04em;
       line-height: 0.98;
       font-variant-numeric: tabular-nums;
-      transition: color 0.2s;
     }
     .cm-timer.warn { color: var(--amber); }
     .cm-timer.over { color: var(--red); animation: pulseOver 1s infinite; }
     @keyframes pulseOver {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.42; }
+      50% { opacity: 0.4; }
     }
     .cm-bottom {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 20px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid rgba(255,255,255,0.1);
       padding-top: clamp(10px, 1.6vw, 18px);
-      position: relative;
     }
-    .cm-part-label {
+    .cm-kicker {
       font-size: clamp(9px, 0.95vw, 11px);
-      letter-spacing: 0.14em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: var(--subtle);
+      color: var(--tv-subtle);
       margin-bottom: 4px;
     }
-    .cm-part-title {
+    .cm-title {
       font-size: clamp(13px, 1.7vw, 22px);
       font-weight: 600;
-      letter-spacing: -0.015em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .cm-part-speaker {
+    .cm-speaker {
       font-size: clamp(12px, 1.4vw, 17px);
       color: var(--speaker);
       margin-top: 2px;
     }
-    .cm-next .cm-part-title { color: var(--muted); font-weight: 500; }
-    .cm-next .cm-part-speaker { color: var(--speaker-dim); }
+    .cm-next .cm-title { color: var(--tv-muted); font-weight: 500; }
+    .cm-next .cm-speaker { color: var(--speaker-dim); }
 
-    /* Stage Cue Flash Overlay */
-    .cue-overlay {
+    .cue-flash {
       position: absolute;
       left: 0;
       right: 0;
       bottom: 0;
       top: 56%;
-      background: #F59E0B;
-      color: #080808;
+      background: var(--amber);
+      color: #111111;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -407,157 +378,159 @@
       padding: 16px 24px;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.18s ease;
+      transition: opacity 0.16s ease;
     }
-    .cue-overlay.visible { opacity: 1; }
-    .cue-overlay-kicker {
-      font-size: clamp(10px, 1.1vw, 13px);
+    .cue-flash.visible { opacity: 1; }
+    .cue-flash-label {
+      font-size: clamp(10px, 1.1vw, 12px);
+      font-family: var(--mono);
       font-weight: 700;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       opacity: 0.72;
       margin-bottom: 4px;
     }
-    .cue-overlay-text {
+    .cue-flash-msg {
       font-size: clamp(24px, 4.4vw, 54px);
       font-weight: 800;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.025em;
       line-height: 1.05;
     }
 
-    /* Interactive Demo Controls under TV */
-    .demo-controls {
-      margin-top: 12px;
+    /* Booth Controls Bar under Monitor */
+    .booth-bar {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border: 1px solid var(--rule);
+      background: #FFFFFF;
+      border-radius: 4px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 14px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
     }
-    .demo-group {
+    .booth-group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
-    .demo-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-family: var(--font);
+    .booth-btn {
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      color: var(--ink);
+      font-family: var(--sans);
       font-size: 12px;
       font-weight: 500;
-      padding: 6px 11px;
-      border-radius: 7px;
+      padding: 6px 10px;
+      border-radius: 3px;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
     }
-    .demo-btn:hover { border-color: var(--border-strong); background: #1E1E1E; }
-    .demo-btn.amber { border-color: rgba(245,158,11,0.4); color: var(--amber); }
-    .demo-hint {
+    .booth-btn:hover { background: var(--paper-2); }
+    .booth-btn.cue { border-color: #C98A1B; color: #7C5006; background: #FFF8EB; }
+    .booth-btn.cue:hover { background: #FDECC8; }
+    .booth-label {
       font-size: 12px;
-      color: var(--subtle);
+      color: var(--ink-faint);
+      margin-right: 4px;
     }
 
-    /* Sections */
+    /* Content Sections */
     section {
-      padding: 72px 0;
-      border-top: 1px solid var(--border);
+      padding: 52px 0;
+      border-top: 1px solid var(--rule);
     }
-    .sec-head {
-      max-width: 640px;
-      margin-bottom: 36px;
-    }
-    .sec-kicker {
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: var(--subtle);
-      margin-bottom: 10px;
+    .sec-grid {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 36px;
+      align-items: start;
     }
     h2 {
-      font-size: clamp(24px, 3.2vw, 34px);
-      font-weight: 650;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
+      font-family: var(--serif);
+      font-size: 26px;
+      font-weight: 400;
+      line-height: 1.2;
+      letter-spacing: -0.015em;
       margin-bottom: 10px;
     }
-    .sec-sub {
-      color: var(--muted);
-      font-size: 15px;
+    .sec-note {
+      font-size: 14px;
+      color: var(--ink-muted);
     }
 
-    .grid-3 {
+    .spec-list {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 16px;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px 32px;
     }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-    }
-    .card-num {
-      font-size: 12px;
-      color: var(--subtle);
-      font-variant-numeric: tabular-nums;
-      margin-bottom: 12px;
-    }
-    .card h3 {
-      font-size: 16px;
+    .spec-item h3 {
+      font-size: 15px;
       font-weight: 600;
-      letter-spacing: -0.01em;
-      margin-bottom: 8px;
+      margin-bottom: 5px;
     }
-    .card p {
+    .spec-item p {
       font-size: 14px;
-      color: var(--muted);
+      color: var(--ink-muted);
       line-height: 1.55;
     }
 
-    /* Setup Steps */
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 16px;
+    .setup-list {
+      list-style: none;
+      counter-reset: step;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
-    .step-badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--speaker);
-      margin-bottom: 10px;
+    .setup-list li {
+      counter-increment: step;
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .setup-list li:last-child { border-bottom: none; padding-bottom: 0; }
+    .setup-list li::before {
+      content: counter(step) ".";
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--ink-faint);
+      padding-top: 2px;
+    }
+    .setup-list strong { display: block; font-size: 15px; margin-bottom: 3px; }
+    .setup-list p { font-size: 14px; color: var(--ink-muted); }
+
+    code {
+      font-family: var(--mono);
+      font-size: 13px;
+      background: var(--paper-2);
+      padding: 1px 5px;
+      border-radius: 3px;
     }
 
-    /* Footer */
     footer {
-      border-top: 1px solid var(--border);
-      padding: 36px 0 48px;
-      color: var(--subtle);
+      border-top: 1px solid var(--rule);
+      padding: 28px 0 44px;
       font-size: 13px;
+      color: var(--ink-faint);
     }
-    .foot-inner {
+    .foot-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      align-items: center;
       gap: 16px;
     }
     .foot-links {
       display: flex;
-      gap: 20px;
+      gap: 18px;
     }
-    .foot-links a:hover { color: var(--text); }
+    .foot-links a { text-decoration: none; }
+    .foot-links a:hover { color: var(--ink); text-decoration: underline; }
 
-    @media (max-width: 680px) {
-      .nav-links { display: none; }
+    @media (max-width: 820px) {
+      .intro, .sec-grid, .spec-list { grid-template-columns: 1fr; }
       .tv-grid { grid-template-columns: 1fr; }
       .cm-bottom { grid-template-columns: 1fr; gap: 8px; }
     }
@@ -565,247 +538,244 @@
 </head>
 <body>
   <header>
-    <div class="container nav-inner">
-      <a href="#" class="brand">
-        <span class="brand-dot"></span>
-        Congregation InfoBoard
-      </a>
-      <nav class="nav-links">
-        <a href="#preview">Live Preview</a>
-        <a href="#features">Features</a>
-        <a href="#setup">Setup</a>
+    <div class="wrap top-bar">
+      <a href="#" class="site-name">Congregation InfoBoard</a>
+      <nav class="top-nav">
+        <a href="#demo">Preview</a>
+        <a href="#details">What it does</a>
+        <a href="#install">Setup</a>
         <a href="https://github.com/RAlhawash/congregation-infoboard" target="_blank" rel="noopener">GitHub</a>
       </nav>
-      <a class="nav-cta" href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">Download Free</a>
     </div>
   </header>
 
-  <main>
-    <div class="container hero">
-      <div class="eyebrow"><span></span> Open Source · Windows &amp; macOS · Zero Cloud Fees</div>
-      <h1>Kingdom Hall Information Board &amp; Confidence Monitor.</h1>
-      <p class="hero-sub">
-        A calm, local-first display system built for Jehovah's Witnesses A/V booths.
-        Syncs directly with Hourglass, drives a dedicated HDMI 2nd screen or Roku TV,
-        and transitions automatically from Before, to During, to After the meeting.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">
-          Download Windows Installer (.exe)
-        </a>
-        <a class="btn" href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">
-          Download macOS Installer (.dmg)
-        </a>
-        <a class="btn" href="https://github.com/RAlhawash/congregation-infoboard" target="_blank" rel="noopener">
-          View on GitHub
-        </a>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Digital information board and stage timer for Kingdom Halls.</h1>
+        <p class="lead">
+          Runs locally on the Windows or Mac computer in your sound booth. Pulls schedules and
+          PDFs straight from Hourglass, then sends the display to a second HDMI monitor or a Roku TV.
+        </p>
       </div>
-      <div class="cta-note">No Python or terminal required. Runs 100% locally on your Kingdom Hall computer.</div>
-
-      <!-- Interactive Preview -->
-      <div id="preview" class="stage-wrap">
-        <div class="stage-bar">
-          <div class="segmented" role="tablist" aria-label="Meeting Phase Preview">
-            <button class="seg-btn" data-phase="before" role="tab">Before Meeting</button>
-            <button class="seg-btn active" data-phase="during" role="tab">During (Confidence Monitor)</button>
-            <button class="seg-btn" data-phase="after" role="tab">After Meeting</button>
-          </div>
-          <div class="stage-label" id="stageLabel">Interactive 1080p Wall Preview</div>
+      <div class="download-box">
+        <div class="download-box-title">Latest Release (Free, Open Source)</div>
+        <div class="dl-links">
+          <a class="dl-btn" href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">
+            <span>Windows Installer</span>
+            <span class="dl-ext">.exe</span>
+          </a>
+          <a class="dl-btn secondary" href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">
+            <span>macOS Installer</span>
+            <span class="dl-ext">.dmg</span>
+          </a>
         </div>
+        <p class="dl-note">
+          Everything is packaged inside the installer. No Python or command line needed.
+          Source code is on <a href="https://github.com/RAlhawash/congregation-infoboard">GitHub</a>.
+        </p>
+      </div>
+    </div>
 
-        <div class="tv-bezel">
-          <!-- BEFORE SCREEN -->
-          <div class="tv-screen tv-hidden" id="screenBefore">
-            <div class="tv-top">
-              <div class="tv-cong">Central Congregation</div>
-              <div class="tv-clock" id="beforeClock">6:48 PM</div>
+    <!-- Interactive Preview -->
+    <div id="demo" class="demo-section">
+      <div class="demo-head">
+        <div class="tabs" role="tablist" aria-label="Meeting phase preview">
+          <button class="tab-btn" data-phase="before" role="tab">Before meeting</button>
+          <button class="tab-btn active" data-phase="during" role="tab">During (Stage monitor)</button>
+          <button class="tab-btn" data-phase="after" role="tab">After meeting</button>
+        </div>
+        <span class="demo-caption">Sample data shown below. Click the buttons underneath to test the timer and stage cues.</span>
+      </div>
+
+      <div class="tv-frame">
+        <!-- BEFORE -->
+        <div class="tv-screen hidden" id="screenBefore">
+          <div class="tv-top">
+            <div class="tv-cong">Central Congregation</div>
+            <div class="tv-clock" id="beforeClock">6:48 PM</div>
+          </div>
+          <div class="tv-grid">
+            <div>
+              <div class="tv-label">Tonight's Midweek Meeting</div>
+              <div class="tv-heading">Treasures From God's Word</div>
+              <div class="tv-meta">Songs 45, 72, 118 · Midweek: Thu 7:00 PM</div>
+              <div class="tv-tag">Starts in 12 min</div>
             </div>
-            <div class="tv-grid">
-              <div>
-                <div class="tv-kicker">Today's Midweek Meeting</div>
-                <div class="tv-heading">Treasures From God's Word</div>
-                <div class="tv-meta">Songs 45, 72, 118 · Midweek: Thu 7:00 PM</div>
-                <div class="tv-pill">Starts in 12 min</div>
+            <div>
+              <div class="tv-label">Hall Duties &amp; Platform</div>
+              <div class="tv-list">
+                <div class="tv-row"><span class="tv-role">Chairman</span><span class="tv-name">M. Alvarez</span></div>
+                <div class="tv-row"><span class="tv-role">A/V Console</span><span class="tv-name">D. Brooks</span></div>
+                <div class="tv-row"><span class="tv-role">Stage &amp; Mics</span><span class="tv-name">R. Chen, T. Patel</span></div>
+                <div class="tv-row"><span class="tv-role">Attendants</span><span class="tv-name">S. Kim, J. Morales</span></div>
+                <div class="tv-row"><span class="tv-role">Cleaning</span><span class="tv-name">Group 2 (Auditorium)</span></div>
               </div>
-              <div>
-                <div class="tv-kicker">Hall Duties &amp; Platform</div>
-                <div class="tv-list">
-                  <div class="tv-row"><span class="tv-row-role">Chairman</span><span class="tv-row-name">John Smith</span></div>
-                  <div class="tv-row"><span class="tv-row-role">A/V Console</span><span class="tv-row-name">David Miller</span></div>
-                  <div class="tv-row"><span class="tv-row-role">Stage &amp; Mics</span><span class="tv-row-name">Paul Carter, Luke Adams</span></div>
-                  <div class="tv-row"><span class="tv-row-role">Attendants</span><span class="tv-row-name">Mark Brown, Daniel Lee</span></div>
-                  <div class="tv-row"><span class="tv-row-role">Cleaning Group</span><span class="tv-row-name">Group 2 — Auditorium</span></div>
-                </div>
-              </div>
-            </div>
-            <div class="tv-footer">
-              <span>Auto-rotates with Branch Letters &amp; Information Board PDFs</span>
-              <span>Before Phase</span>
             </div>
           </div>
-
-          <!-- DURING SCREEN (CONFIDENCE MONITOR) -->
-          <div class="tv-screen" id="screenDuring">
-            <div class="cm-top">
-              <div class="cm-time" id="cmClock">7:14 PM</div>
-              <div class="cm-status live" id="cmStatus">Running</div>
-            </div>
-            <div class="cm-center">
-              <div class="cm-timer" id="cmTimer">09:42</div>
-            </div>
-            <div class="cm-bottom">
-              <div>
-                <div class="cm-part-label">Running</div>
-                <div class="cm-part-title" id="cmTitle">Spiritual Gems</div>
-                <div class="cm-part-speaker" id="cmSpeaker">John Smith</div>
-              </div>
-              <div class="cm-next">
-                <div class="cm-part-label">Next</div>
-                <div class="cm-part-title" id="cmNextTitle">Bible Reading</div>
-                <div class="cm-part-speaker" id="cmNextSpeaker">Luke Adams · 4 min</div>
-              </div>
-            </div>
-            <div class="cue-overlay" id="cueOverlay">
-              <div class="cue-overlay-kicker">Stage Cue</div>
-              <div class="cue-overlay-text" id="cueText">Mic closer</div>
-            </div>
-          </div>
-
-          <!-- AFTER SCREEN -->
-          <div class="tv-screen tv-hidden" id="screenAfter">
-            <div class="tv-top">
-              <div class="tv-cong">Central Congregation</div>
-              <div class="tv-clock" id="afterClock">8:46 PM</div>
-            </div>
-            <div class="tv-grid">
-              <div>
-                <div class="tv-kicker">Thank You for Attending</div>
-                <div class="tv-heading">Today's Cleaning: Group 2</div>
-                <div class="tv-meta">Next Meeting: Sun 10:00 AM — Public Talk &amp; Watchtower Study</div>
-                <div class="tv-pill">Field Service · Sat 9:30 AM</div>
-              </div>
-              <div>
-                <div class="tv-kicker">Next Meeting Assignments</div>
-                <div class="tv-list">
-                  <div class="tv-row"><span class="tv-row-role">Chairman</span><span class="tv-row-name">Robert Taylor</span></div>
-                  <div class="tv-row"><span class="tv-row-role">Watchtower Study</span><span class="tv-row-name">Thomas Clark</span></div>
-                  <div class="tv-row"><span class="tv-row-role">Reader</span><span class="tv-row-name">Samuel Wright</span></div>
-                  <div class="tv-row"><span class="tv-row-role">A/V Console</span><span class="tv-row-name">James Walker</span></div>
-                </div>
-              </div>
-            </div>
-            <div class="tv-footer">
-              <span>Displays for 45 minutes after meeting ends</span>
-              <span>After Phase</span>
-            </div>
+          <div class="tv-foot">
+            <span>Rotates with active Information Board PDFs</span>
+            <span>Before meeting</span>
           </div>
         </div>
 
-        <!-- Interactive Controls for During Mode -->
-        <div class="demo-controls" id="demoControls">
-          <div class="demo-group">
-            <button class="demo-btn" id="btnPlayPause">Pause</button>
-            <button class="demo-btn" id="btnNextPart">Next Part</button>
-            <button class="demo-btn" id="btnOvertime">Test Overtime</button>
+        <!-- DURING -->
+        <div class="tv-screen" id="screenDuring">
+          <div class="cm-top">
+            <div class="cm-time" id="cmClock">7:14 PM</div>
+            <div class="cm-state live" id="cmStatus">Running</div>
           </div>
-          <div class="demo-group">
-            <span class="demo-hint">Stage Cue Flash:</span>
-            <button class="demo-btn amber" data-cue="Mic closer">Mic closer</button>
-            <button class="demo-btn amber" data-cue="2 min left">2 min left</button>
-            <button class="demo-btn amber" data-cue="Wrap up">Wrap up</button>
+          <div class="cm-center">
+            <div class="cm-timer" id="cmTimer">09:42</div>
           </div>
+          <div class="cm-bottom">
+            <div>
+              <div class="cm-kicker">Running</div>
+              <div class="cm-title" id="cmTitle">Spiritual Gems</div>
+              <div class="cm-speaker" id="cmSpeaker">M. Alvarez</div>
+            </div>
+            <div class="cm-next">
+              <div class="cm-kicker">Next</div>
+              <div class="cm-title" id="cmNextTitle">Bible Reading</div>
+              <div class="cm-speaker" id="cmNextSpeaker">T. Patel · 4 min</div>
+            </div>
+          </div>
+          <div class="cue-flash" id="cueOverlay">
+            <div class="cue-flash-label">Stage Cue</div>
+            <div class="cue-flash-msg" id="cueText">Mic closer</div>
+          </div>
+        </div>
+
+        <!-- AFTER -->
+        <div class="tv-screen hidden" id="screenAfter">
+          <div class="tv-top">
+            <div class="tv-cong">Central Congregation</div>
+            <div class="tv-clock" id="afterClock">8:46 PM</div>
+          </div>
+          <div class="tv-grid">
+            <div>
+              <div class="tv-label">After Meeting</div>
+              <div class="tv-heading">Today's Cleaning: Group 2</div>
+              <div class="tv-meta">Next Meeting: Sun 10:00 AM (Public Talk &amp; Watchtower Study)</div>
+              <div class="tv-tag">Field Service: Sat 9:30 AM</div>
+            </div>
+            <div>
+              <div class="tv-label">Next Meeting Assignments</div>
+              <div class="tv-list">
+                <div class="tv-row"><span class="tv-role">Chairman</span><span class="tv-name">R. Chen</span></div>
+                <div class="tv-row"><span class="tv-role">Watchtower Study</span><span class="tv-name">M. Alvarez</span></div>
+                <div class="tv-row"><span class="tv-role">Reader</span><span class="tv-name">J. Morales</span></div>
+                <div class="tv-row"><span class="tv-role">A/V Console</span><span class="tv-name">S. Kim</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="tv-foot">
+            <span>Shown for 45 minutes after the meeting ends</span>
+            <span>After meeting</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="booth-bar" id="demoControls">
+        <div class="booth-group">
+          <button class="booth-btn" id="btnPlayPause">Pause</button>
+          <button class="booth-btn" id="btnNextPart">Next part</button>
+          <button class="booth-btn" id="btnOvertime">Show overtime</button>
+        </div>
+        <div class="booth-group">
+          <span class="booth-label">Flash stage cue:</span>
+          <button class="booth-btn cue" data-cue="Mic closer">Mic closer</button>
+          <button class="booth-btn cue" data-cue="2 min left">2 min left</button>
+          <button class="booth-btn cue" data-cue="Wrap up">Wrap up</button>
         </div>
       </div>
     </div>
 
-    <section id="features">
-      <div class="container">
-        <div class="sec-head">
-          <div class="sec-kicker">Built for A/V Booths</div>
-          <h2>Designed so any brother can run it on day one.</h2>
-          <p class="sec-sub">No complex media servers, no subscriptions, and zero clutter on the stage display.</p>
+    <section id="details">
+      <div class="sec-grid">
+        <div>
+          <h2>What it does in the booth</h2>
+          <p class="sec-note">
+            Built for brothers who want a clean lobby board and stage timer without maintaining a server or paying monthly fees.
+          </p>
         </div>
-        <div class="grid-3">
-          <div class="card">
-            <div class="card-num">01</div>
-            <h3>One-Click Installers</h3>
-            <p>Install via a standard Windows Setup Wizard (.exe) or macOS Disk Image (.dmg). Everything is bundled—no Python, no command line, and no manual setup.</p>
+        <div class="spec-list">
+          <div class="spec-item">
+            <h3>Hourglass sync</h3>
+            <p>Sign in once using Chrome, Edge, or Brave on the booth PC. Sync imports Midweek and Weekend schedules, songs, Watchtower titles, A/V and attendant duties, cleaning groups, and active Information Board PDFs.</p>
           </div>
-          <div class="card">
-            <div class="card-num">02</div>
-            <h3>HDMI 2nd Screen &amp; Roku TV</h3>
-            <p>Plug a TV or Confidence Monitor into your PC's 2nd HDMI port and click <strong>2nd Screen</strong> for instant full-screen kiosk mode—or deploy the native 1080p Roku TV channel over Wi-Fi.</p>
+          <div class="spec-item">
+            <h3>HDMI second screen or Roku TV</h3>
+            <p>Plug a lobby TV or stage monitor into the PC's second HDMI port and click <strong>2nd Screen</strong> to open it full-screen. If your lobby TV is a Roku, you can deploy the included 1080p Roku channel over Wi-Fi instead.</p>
           </div>
-          <div class="card">
-            <div class="card-num">03</div>
-            <h3>Native Hourglass Sync</h3>
-            <p>Sign in once with your normal browser and pull Midweek, Weekend, Songs, Watchtower titles, A/V &amp; Attendants, Cleaning groups, and active Information Board PDFs automatically.</p>
+          <div class="spec-item">
+            <h3>Stage confidence monitor</h3>
+            <p>During the meeting, speakers only see the clock, a large countdown timer (turns amber at 2:00 and flashes red in overtime), the current part, and who is up next. Operators can flash short notes like "Mic closer" across the bottom half of the screen.</p>
           </div>
-          <div class="card">
-            <div class="card-num">04</div>
-            <h3>Zero-Clutter Confidence Monitor</h3>
-            <p>During the meeting, speakers only see Time of Day, a giant countdown timer (amber at 2:00, flashing red in overtime), current part, next part, and instant Stage Cue Flash alerts.</p>
+          <div class="spec-item">
+            <h3>Audio auto-cue (optional)</h3>
+            <p>Pick your sound-board mic input in the browser console. Auto-Cue listens locally, advances to the next part paused during speaker transitions, and starts counting down once the next speaker or song begins.</p>
           </div>
-          <div class="card">
-            <div class="card-num">05</div>
-            <h3>Hands-Free Auto-Cue Listener</h3>
-            <p>Select your sound-board mic input directly in the console. Auto-Cue listens locally, cues the next part paused during transitions, and resumes the timer when the next speaker begins.</p>
+          <div class="spec-item">
+            <h3>Before, During, and After</h3>
+            <p>Before the meeting it shows upcoming duties and PDFs. During the meeting it switches to the stage timer. After the meeting it highlights the cleaning group and next meeting's assignments.</p>
           </div>
-          <div class="card">
-            <div class="card-num">06</div>
-            <h3>100% Local &amp; Private</h3>
-            <p>All congregation schedules, assignments, and PDFs stay on your Kingdom Hall computer. Nothing is uploaded to third-party servers.</p>
+          <div class="spec-item">
+            <h3>Local data only</h3>
+            <p>Schedules, names, and branch letters stay on the Kingdom Hall computer. Nothing is uploaded to a third-party cloud service.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="setup">
-      <div class="container">
-        <div class="sec-head">
-          <div class="sec-kicker">Quick Start</div>
-          <h2>Up and running in three minutes.</h2>
-          <p class="sec-sub">Works on any Windows 10/11 PC or Mac already in your sound booth.</p>
+    <section id="install">
+      <div class="sec-grid">
+        <div>
+          <h2>Setup on a hall computer</h2>
+          <p class="sec-note">Works on Windows 10/11 and macOS. No admin account is required on Windows.</p>
         </div>
-        <div class="steps">
-          <div class="card">
-            <div class="step-badge">Step 1 · Install</div>
-            <h3>Run the installer</h3>
-            <p>Download <strong>InfoBoard-Setup-Windows.exe</strong> or <strong>InfoBoard-macOS.dmg</strong> from GitHub Releases and double-click the Congregation InfoBoard icon.</p>
-          </div>
-          <div class="card">
-            <div class="step-badge">Step 2 · Sync</div>
-            <h3>Connect Hourglass</h3>
-            <p>Open the <strong>Sync</strong> tab, click <strong>Sign in (normal browser)</strong> once, then click <strong>Run sync now</strong> to import your meetings, duties, and PDFs.</p>
-          </div>
-          <div class="card">
-            <div class="step-badge">Step 3 · Display</div>
-            <h3>Send to TV or Stage</h3>
-            <p>Click <strong>2nd Screen</strong> in the top bar to launch full-screen on your HDMI display, or open <code>/wall</code> on any TV, tablet, or Roku device on the hall Wi-Fi.</p>
-          </div>
-        </div>
+        <ol class="setup-list">
+          <li>
+            <div>
+              <strong>Install and open</strong>
+              <p>Download <code>InfoBoard-Setup-Windows.exe</code> or <code>InfoBoard-macOS.dmg</code> from <a href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">GitHub Releases</a>. On first launch, Windows SmartScreen or macOS Gatekeeper may ask you to confirm because the open-source app is unsigned.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <strong>Connect Hourglass</strong>
+              <p>Open the <strong>Sync</strong> tab in the controller (<code>http://localhost:8085/</code>), click <strong>1. Sign in (normal browser)</strong> once, then click <strong>2. Run sync now</strong>.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <strong>Send to your display</strong>
+              <p>Click <strong>2nd Screen</strong> to open the wall view full-screen on an extended HDMI monitor, or open <code>http://&lt;PC-IP&gt;:8085/wall</code> on any browser, tablet, or Roku TV on the hall network.</p>
+            </div>
+          </li>
+        </ol>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="container foot-inner">
-      <div>Congregation InfoBoard · Free &amp; Open Source Software for Kingdom Hall A/V Teams</div>
+    <div class="wrap foot-row">
+      <div>Congregation InfoBoard · Open-source tool for Kingdom Hall A/V teams</div>
       <div class="foot-links">
-        <a href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">Releases</a>
-        <a href="https://github.com/RAlhawash/congregation-infoboard">Source Code</a>
-        <a href="https://github.com/RAlhawash/congregation-infoboard/issues">Report an Issue</a>
+        <a href="https://github.com/RAlhawash/congregation-infoboard/releases/latest">Downloads</a>
+        <a href="https://github.com/RAlhawash/congregation-infoboard">Source</a>
+        <a href="https://github.com/RAlhawash/congregation-infoboard/issues">Issues</a>
       </div>
     </div>
   </footer>
 
   <script>
     const PARTS = [
-      { title: "Spiritual Gems", speaker: "John Smith", sec: 10 * 60 },
-      { title: "Bible Reading", speaker: "Luke Adams", sec: 4 * 60 },
-      { title: "Starting a Conversation", speaker: "Hannah Reed & Claire Hall", sec: 3 * 60 },
-      { title: "Local Needs", speaker: "David Miller", sec: 15 * 60 },
-      { title: "Congregation Bible Study", speaker: "Thomas Clark", sec: 30 * 60 }
+      { title: "Spiritual Gems", speaker: "M. Alvarez", sec: 10 * 60 },
+      { title: "Bible Reading", speaker: "T. Patel", sec: 4 * 60 },
+      { title: "Starting a Conversation", speaker: "A. Brooks & C. Morales", sec: 3 * 60 },
+      { title: "Local Needs", speaker: "D. Brooks", sec: 15 * 60 },
+      { title: "Congregation Bible Study", speaker: "R. Chen", sec: 30 * 60 }
     ];
 
     let partIdx = 0;
@@ -813,7 +783,7 @@
     let running = true;
     let cueTimeout = null;
 
-    const segBtns = document.querySelectorAll(".seg-btn");
+    const tabBtns = document.querySelectorAll(".tab-btn");
     const screens = {
       before: document.getElementById("screenBefore"),
       during: document.getElementById("screenDuring"),
@@ -857,17 +827,17 @@
       cmTimer.classList.toggle("warn", remaining <= 120 && remaining >= 0);
       cmTimer.classList.toggle("over", remaining < 0);
       cmStatus.textContent = running ? "Running" : "Paused";
-      cmStatus.className = `cm-status ${running ? "live" : "paused"}`;
+      cmStatus.className = `cm-state ${running ? "live" : "paused"}`;
       btnPlayPause.textContent = running ? "Pause" : "Resume";
     }
 
     function setPhase(phase) {
-      segBtns.forEach(b => b.classList.toggle("active", b.dataset.phase === phase));
-      Object.entries(screens).forEach(([k, el]) => el.classList.toggle("tv-hidden", k !== phase));
+      tabBtns.forEach(b => b.classList.toggle("active", b.dataset.phase === phase));
+      Object.entries(screens).forEach(([k, el]) => el.classList.toggle("hidden", k !== phase));
       demoControls.style.visibility = phase === "during" ? "visible" : "hidden";
     }
 
-    segBtns.forEach(btn => btn.addEventListener("click", () => setPhase(btn.dataset.phase)));
+    tabBtns.forEach(btn => btn.addEventListener("click", () => setPhase(btn.dataset.phase)));
 
     btnPlayPause.addEventListener("click", () => {
       running = !running;
